@@ -8,6 +8,10 @@
   <ItemGroup Condition="'$(UseLocalEditorPackage)' != 'true'">
     <ProjectReference Include="../../src/Azunt.Editor/Azunt.Editor.csproj" />
   </ItemGroup>
+  <!-- Keep the pinned-toolbar demo compatible with the existing 0.8.15 package smoke-test mode. -->
+  <PropertyGroup Condition="'$(UseLocalEditorPackage)' == 'true'">
+    <DefineConstants>$(DefineConstants);AZUNT_LEGACY_EDITOR_PACKAGE</DefineConstants>
+  </PropertyGroup>
   <ItemGroup Condition="'$(UseLocalEditorPackage)' == 'true'">
     <PackageReference Include="Azunt.Editor" Version="0.8.15" />
   </ItemGroup>

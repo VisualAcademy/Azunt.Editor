@@ -1,0 +1,91 @@
+@page "/editor/pinned-toolbar"
+@rendermode InteractiveServer
+@using Azunt.Editor.Components
+@using Azunt.Editor.Models
+@using Azunt.Editor.Export.Components
+@using Azunt.Editor.Export.Models
+
+<h1>Azunt.Editor — Pinned Toolbar Demo</h1>
+@if (SupportsPinnedToolbar)
+{
+    <p>Edit the sample report and use Print Preview, Download PDF, Download Excel or Download Word. Resize the browser to see the pinned buttons wrap instead of moving into More.</p>
+}
+else
+{
+    <p role="status">This sample is using the 0.8.15 editor package. Use the default project reference to try PinnedToolbar. The export commands below use the regular toolbar; Print Preview is available in the File menu.</p>
+}
+<AzuntExportIntegration @ref="_exports" ReadHtml="ReadHtmlAsync"
+                        CreateOptions="CreateOptionsAsync" ShowButtons="false" />
+<AzuntEditor @ref="_editor" Id="pinned-toolbar-demo-editor" Name="ReportHtml" @bind-Value="_html"
+             Height="420" CustomCommands="Commands" CustomCommandInvoked="HandleCommandAsync" />
+<p class="footnote">Fictional sample data only. PDF and Word use the current page settings. PDF requires a configured server-side browser, as in Export Demo.</p>
+
+@code {
+    private AzuntEditor? _editor;
+    private AzuntExportIntegration? _exports;
+    private string _html = ExportDemoSamples.Report(3);
+
+#if AZUNT_LEGACY_EDITOR_PACKAGE
+    private const bool SupportsPinnedToolbar = false;
+    private const string ExportPlacement = "Toolbar";
+#else
+    private const bool SupportsPinnedToolbar = true;
+    private const string ExportPlacement = "PinnedToolbar";
+#endif
+
+    private static readonly IReadOnlyList<EditorCustomCommand> Commands = CreateCommands();
+
+    private static IReadOnlyList<EditorCustomCommand> CreateCommands()
+    {
+        var commands = new List<EditorCustomCommand>();
+#if !AZUNT_LEGACY_EDITOR_PACKAGE
+        // Open the native preview synchronously, preserving the browser user gesture.
+        commands.Add(new EditorCustomCommand
+        {
+            Id = "previewReport", Label = "Print Preview", Group = "Export",
+            Placement = "PinnedToolbar", BuiltInCommand = "preview"
+        });
+#endif
+        var exports = EditorExportMenu.GetCommands();
+        foreach (var id in new[] { EditorExportMenu.PdfCommand, EditorExportMenu.ExcelCommand, EditorExportMenu.WordCommand })
+        {
+            var command = exports.Single(item => item.Id == id);
+            commands.Add(new EditorCustomCommand
+            {
+                Id = command.Id, Label = command.Label, Group = "Export", Placement = ExportPlacement
+            });
+        }
+        return commands;
+    }
+
+    private async Task HandleCommandAsync(string command)
+    {
+        if (_exports is not null && _editor is not null)
+            await _exports.TryHandleCommandAsync(command);
+    }
+
+    private ValueTask<string> ReadHtmlAsync()
+        => (_editor ?? throw new InvalidOperationException("Editor is not ready.")).GetHtmlAsync();
+
+    private async ValueTask<EditorExportOptions> CreateOptionsAsync(EditorExportFormat format)
+    {
+        var options = new EditorExportOptions
+        {
+            FileName = "Azunt-Pinned-Toolbar-Report",
+            Title = "Sample operations report",
+            SpreadsheetDateColumns = new[] { "Date" },
+            SpreadsheetNumberColumns = new[] { "Quantity" },
+            SpreadsheetCulture = "en-US"
+        };
+        if (format != EditorExportFormat.Xlsx)
+        {
+            var editor = _editor ?? throw new InvalidOperationException("Editor is not ready.");
+            var page = await editor.GetPageSettingsAsync();
+            options.PaperSize = page.PaperSize;
+            options.Orientation = page.Orientation;
+            options.Margin = page.Margin;
+            options.DocumentStyle = EditorExportDocumentStyle.FromPreset(await editor.GetDocumentStyleIdAsync());
+        }
+        return options;
+    }
+}

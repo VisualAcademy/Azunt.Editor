@@ -77,7 +77,7 @@ AzuntEditor.registerCommand({
 
 Use `placement: "PinnedToolbar"` for actions that must remain visible while the toolbar is displayed. These opt-in commands appear in registration order in a separate wrapping row in Compact and Classic layouts, with full text labels (not the short `icon`). They remain available in their normal menus in Compact mode. No extra row is rendered when no pinned commands are registered. View mode still hides the entire toolbar.
 
-For native Print Preview or Print, a pinned command may specify `builtInCommand: "preview"` or `"print"`. It runs the existing native action directly in the click gesture, not a host callback; do not supply `execute` or `captureSelection`. Existing native File/More entries remain available. Other pinned commands keep their usual host callbacks. This option works with both per-editor JavaScript registrations and Blazor `CustomCommands` (`Placement` / `BuiltInCommand`).
+For native Print Preview or Print, a Toolbar or PinnedToolbar command may specify `builtInCommand: "preview"` or `"print"`. It runs the existing native action directly in the click gesture, not a host callback; do not supply `execute` or `captureSelection`. Existing native File/More entries remain available. Other pinned commands keep their usual host callbacks. This option works with both per-editor JavaScript registrations and Blazor `CustomCommands` (`Placement` / `BuiltInCommand`).
 
 For Blazor Server, define `CustomCommands` and handle `CustomCommandInvoked`:
 
@@ -125,3 +125,7 @@ and sizes are not rewritten or removed from the document.
 Use `Escape` to return focus from a menu to its opener. Tab and native select
 keys retain browser behavior. OS dark appearance and forced-colors/high-contrast
 settings have contrast-aware toolbar styles.
+
+### Inline output icons (no additional row)
+
+Use `placement: "Toolbar"`, `iconName: "printer"` (or `file-pdf`, `file-excel`, `file-word`) and a positive `toolbarPriority` to display a built-in, theme-aware SVG in the existing quick row. Higher priorities are retained before ordinary controls, but at widths where even the priority buttons cannot fit, the existing File/Export/More menus remain available. The full localized label is used for tooltips, accessibility and menu entries. Unknown icon names fall back to the existing short text icon or label. The separate `PinnedToolbar` row is unchanged.

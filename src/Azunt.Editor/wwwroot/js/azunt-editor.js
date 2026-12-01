@@ -3105,6 +3105,34 @@
     syncToolbarTabStops(instance);
   }
 
+  // Only library-owned vector paths are rendered; host strings never become markup.
+  const customToolbarIcons = new Map([
+    ["printer", ["M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 15h12v6H6zM18 12h.01"]],
+    ["file-pdf", ["M5 3h9l5 5v13H5zM14 3v5h5", "M8 17c3-3 4-6 4-7 0 3 2 6 4 6-3-1-6-1-8 1z"]],
+    ["file-excel", ["M5 3h9l5 5v13H5zM14 3v5h5", "M8 11l7 7M15 11l-7 7"]],
+    ["file-word", ["M5 3h9l5 5v13H5zM14 3v5h5", "M7 11l2 7 3-5 3 5 2-7"]]
+  ]);
+
+  function createCustomToolbarIcon(name) {
+    const paths = customToolbarIcons.get(name);
+    if (!paths) return null;
+    const ns = "http://www.w3.org/2000/svg";
+    const span = document.createElement("span");
+    span.className = "az-azunt-editor-button-icon";
+    span.setAttribute("aria-hidden", "true");
+    const svg = document.createElementNS(ns, "svg");
+    for (const [key, value] of Object.entries({ viewBox: "0 0 24 24", width: "18", height: "18",
+      fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round",
+      "stroke-linejoin": "round", focusable: "false" })) svg.setAttribute(key, value);
+    for (const d of paths) {
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    }
+    span.appendChild(svg);
+    return span;
+  }
+
   function createCustomButton(def, compact = false, readOnly = false) {
     const button = document.createElement("button");
     button.type = "button";
@@ -3112,8 +3140,11 @@
     button.dataset.customCommand = def.id;
     button.title = def.label;
     button.setAttribute("aria-label", def.label);
-    // Labels and icons are always text: no host-provided HTML is inserted.
-    button.textContent = compact ? (def.icon || def.label) : def.label;
+    // Existing short text icons remain supported. Only named, library-owned SVGs are rendered.
+    const vector = compact && createCustomToolbarIcon(def.iconName);
+    if (vector) button.appendChild(vector);
+    else button.textContent = compact ? (def.icon || def.label) : def.label;
+    if (compact && def.toolbarPriority > 0) button.dataset.toolbarPriority = String(def.toolbarPriority);
     if (readOnly && def.requiresEdit) button.disabled = true;
     return button;
   }
@@ -3157,7 +3188,7 @@
         group.dataset.classicCustom = "true";
         group.setAttribute("role", "group");
         group.setAttribute("aria-label", "Custom commands");
-        for (const def of defs) group.appendChild(createCustomButton(def, false, instance.readOnly));
+        for (const def of defs) group.appendChild(createCustomButton(def, def.placement === "toolbar" && customToolbarIcons.has(def.iconName), instance.readOnly));
         instance.classicGroups.appendChild(group);
       }
     }
@@ -3369,11 +3400,13 @@
     if (!["menu", "toolbar", "pinnedtoolbar"].includes(placement))
       throw new Error("Custom command placement must be Menu, Toolbar or PinnedToolbar.");
     const builtInCommand = String(raw.builtInCommand || "").trim().toLowerCase();
-    if (builtInCommand && (placement !== "pinnedtoolbar" || !["preview", "print"].includes(builtInCommand) ||
+    if (builtInCommand && (!["toolbar", "pinnedtoolbar"].includes(placement) || !["preview", "print"].includes(builtInCommand) ||
         raw.captureSelection === true || typeof raw.execute === "function"))
-      throw new Error("A native print action requires PinnedToolbar without a selection or host execute handler.");
+      throw new Error("A native print action requires Toolbar or PinnedToolbar without a selection or host execute handler.");
     return {
       id: raw.id, label: raw.label.trim(), icon: String(raw.icon || "").slice(0, 8), group,
+      iconName: String(raw.iconName || "").trim().toLowerCase(),
+      toolbarPriority: placement === "toolbar" && Number.isSafeInteger(raw.toolbarPriority) ? Math.max(0, raw.toolbarPriority) : 0,
       placement, builtInCommand, requiresEdit: raw.requiresEdit === true || raw.captureSelection === true,
       captureSelection: raw.captureSelection === true, blazor: isBlazor,
       execute: typeof raw.execute === "function" && !isBlazor ? raw.execute : undefined
@@ -3661,7 +3694,8 @@
       return Array.from(row.children).every(child => child.hasAttribute("data-quick-overflow") || child.getBoundingClientRect().right <= right + 0.5);
     };
     // On very small screens preserve basic text formatting ahead of history.
-    const priority = item => item.control.matches('[data-quick-command="bold"], [data-quick-command="italic"], [data-quick-command="underline"]') ? 2
+    const priority = item => Number(item.control.dataset.toolbarPriority) > 0 ? 3 + Number(item.control.dataset.toolbarPriority)
+      : item.control.matches('[data-quick-command="bold"], [data-quick-command="italic"], [data-quick-command="underline"]') ? 2
       : item.control.matches('[data-quick-command="undo"], [data-quick-command="redo"]') ? 1 : 0;
     for (const item of candidates.reverse().sort((a, b) => priority(a) - priority(b))) {
       if (fits()) break;

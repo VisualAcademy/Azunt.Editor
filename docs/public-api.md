@@ -78,7 +78,7 @@ AzuntEditor.registerCommand({
 }, "editor-id");
 ```
 
-Use `placement: "Toolbar"` for an adaptive quick-toolbar button. The optional `icon` field is short text, not HTML. `requiresEdit: true` disables a command in read-only editors. Use `placement: "PinnedToolbar"` for an always-visible, wrapping command row (when the toolbar is visible). Pinned buttons display the full `label`, in registration order, and retain normal menu access. Existing layouts do not gain a row unless a command opts in.
+Use `placement: "Toolbar"` for an adaptive quick-toolbar button. The optional `icon` field is short text, not HTML. `requiresEdit: true` disables a command in read-only editors. Use `placement: "PinnedToolbar"` for an always-visible, wrapping command row (when the toolbar is visible). Pinned buttons display the full `label`, in registration order, and retain normal menu access. Existing layouts do not gain a row unless a command opts in. On `Toolbar`, optional `iconName` selects a library-owned SVG (`printer`, `file-pdf`, `file-excel`, `file-word`), while positive integer `toolbarPriority` retains the command ahead of ordinary controls (higher first). If there is insufficient room even for priority controls, the command remains in the usual menus. The full label remains the accessible name and tooltip. In C# use `IconName` and `ToolbarPriority`.
 
 Native print actions can be pinned without a host callback:
 
@@ -89,11 +89,11 @@ AzuntEditor.registerCommand({
 }, "editor-id");
 ```
 
-Only `preview` and `print` are accepted as `builtInCommand`; they require `PinnedToolbar`, cannot capture a selection or define `execute`, and run synchronously to preserve the browser's popup gesture. Native menu entries remain unchanged. All other commands follow the existing callback path.
+Only `preview` and `print` are accepted as `builtInCommand`; they require `Toolbar` or `PinnedToolbar`, cannot capture a selection or define `execute`, and run synchronously to preserve the browser's popup gesture. Native menu entries remain unchanged. All other commands follow the existing callback path.
 
 Use `AzuntEditor.unregisterCommand("downloadPdf", "editor-id")` to remove a scoped command. Omitting the editor ID removes a global registration. Commands are removed from the UI immediately.
 
-For Blazor Server, pass `CustomCommands` and handle `CustomCommandInvoked`. Each item supports `Id`, `Label`, `Group`, `Placement`, `Icon`, `RequiresEdit`, `CaptureSelection`, and the optional `BuiltInCommand` for native pinned print actions. After the editor mounts, replace the command list with:
+For Blazor Server, pass `CustomCommands` and handle `CustomCommandInvoked`. Each item supports `Id`, `Label`, `Group`, `Placement`, `Icon`, `RequiresEdit`, `CaptureSelection`, `IconName`, `ToolbarPriority`, and the optional `BuiltInCommand` for native print actions. After the editor mounts, replace the command list with:
 
 ```csharp
 await editor.SetCustomCommandsAsync(commands);

@@ -84,7 +84,7 @@ with sync_playwright() as p:
         assert pinned.count()==1 and buttons.count()==4 and buttons.first.is_visible()
         assert page.evaluate('AzuntEditor.getHtml("browser-test")') == '<p>Edited report</p>'
         # Atomic invalid native action, then removal; JavaScript registration stays per editor.
-        for bad in [dict(id='bad', label='Bad', placement='PinnedToolbar', builtInCommand='bold'), dict(id='bad',label='Bad',placement='Toolbar',builtInCommand='preview'),dict(id='bad',label='Bad',placement='PinnedToolbar',builtInCommand='print',captureSelection=True)]:
+        for bad in [dict(id='bad', label='Bad', placement='PinnedToolbar', builtInCommand='bold'), dict(id='bad',label='Bad',placement='Menu',builtInCommand='preview'),dict(id='bad',label='Bad',placement='PinnedToolbar',builtInCommand='print',captureSelection=True)]:
             assert page.evaluate('''bad=>{try{AzuntEditor.setCommands('browser-test',[bad]);return false;}catch{return true;}}''', bad)
             assert buttons.count()==4
         # Read-only Edit permits output, but not editing or selection commands.

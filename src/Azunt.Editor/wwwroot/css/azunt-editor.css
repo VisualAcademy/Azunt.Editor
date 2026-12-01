@@ -1075,6 +1075,35 @@
 .az-azunt-editor-quick-row > [data-quick-custom] { flex: 0 0 auto; }
 .az-azunt-editor-quick-row [data-quick-overflow] { display: none !important; }
 
+/* Opt-in pinned commands never participate in quick-toolbar overflow.
+   Full labels wrap within the host, including narrow dialogs and touch layouts. */
+.az-azunt-editor .az-azunt-editor-pinned-row {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border-top: 1px solid var(--azunt-line);
+}
+.az-azunt-editor .az-azunt-editor-pinned-row .az-azunt-editor-button {
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  border-color: var(--azunt-line);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .az-azunt-editor .az-azunt-editor-pinned-row .az-azunt-editor-button { min-height: 40px; }
+}
+@media (forced-colors: active) {
+  .az-azunt-editor .az-azunt-editor-pinned-row .az-azunt-editor-button { border-color: ButtonText; }
+}
+
 /* BrowserDefault: document presentation only. Standard remains unchanged.
    Revert selected UA properties instead of resetting all elements: inline
    formatting and editor-owned code blocks/selection controls remain intact.

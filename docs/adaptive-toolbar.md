@@ -73,7 +73,11 @@ AzuntEditor.registerCommand({
 }, "editor-id");
 ```
 
-`placement: "toolbar"` pins the command in the quick row. Commands in the `export` group appear under Export; other supported groups are `file`, `edit`, `view`, `insert`, `format`, `table` and `tools`.
+`placement: "toolbar"` adds a command to the adaptive quick row. At narrow widths it may move out of sight; it remains available in More. Commands in the `export` group appear under Export; other supported groups are `file`, `edit`, `view`, `insert`, `format`, `table` and `tools`.
+
+Use `placement: "PinnedToolbar"` for actions that must remain visible while the toolbar is displayed. These opt-in commands appear in registration order in a separate wrapping row in Compact and Classic layouts, with full text labels (not the short `icon`). They remain available in their normal menus in Compact mode. No extra row is rendered when no pinned commands are registered. View mode still hides the entire toolbar.
+
+For native Print Preview or Print, a pinned command may specify `builtInCommand: "preview"` or `"print"`. It runs the existing native action directly in the click gesture, not a host callback; do not supply `execute` or `captureSelection`. Existing native File/More entries remain available. Other pinned commands keep their usual host callbacks. This option works with both per-editor JavaScript registrations and Blazor `CustomCommands` (`Placement` / `BuiltInCommand`).
 
 For Blazor Server, define `CustomCommands` and handle `CustomCommandInvoked`:
 

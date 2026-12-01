@@ -3131,9 +3131,25 @@
     for (const def of effectiveCommands(instance).values()) {
       if (def.placement === "toolbar") instance.quickCustom.appendChild(createCustomButton(def, true, instance.readOnly));
     }
+    // Pinned commands use an independent wrapping row, not the measured quick row.
+    // It is present in either toolbar layout, and only when explicitly requested.
+    const pinned = Array.from(effectiveCommands(instance).values()).filter(def => def.placement === "pinnedtoolbar");
+    let pinnedRow = instance.toolbar.querySelector(":scope > [data-pinned-toolbar]");
+    if (!pinned.length) pinnedRow?.remove();
+    else {
+      if (!pinnedRow) {
+        pinnedRow = document.createElement("div");
+        pinnedRow.className = "az-azunt-editor-pinned-row";
+        pinnedRow.dataset.pinnedToolbar = "true";
+        pinnedRow.setAttribute("role", "group");
+        pinnedRow.setAttribute("aria-label", "Pinned commands");
+        instance.toolbar.insertBefore(pinnedRow, instance.menuPanel || null);
+      }
+      pinnedRow.replaceChildren(...pinned.map(def => createCustomButton(def, false, instance.readOnly)));
+    }
     if (instance.classicGroups) {
       instance.classicGroups.querySelector("[data-classic-custom]")?.remove();
-      const defs = Array.from(effectiveCommands(instance).values());
+      const defs = Array.from(effectiveCommands(instance).values()).filter(def => def.placement !== "pinnedtoolbar");
       if (defs.length) {
         const group = document.createElement("div");
         group.className = "az-azunt-editor-group";
@@ -3237,7 +3253,8 @@
 
   function appendCustomCommands(instance, key, target) {
     const commands = Array.from(effectiveCommands(instance).values()).filter(def =>
-      key === "more" || def.group === key || (key === "file" && def.group === "export"));
+      // Native print actions already have their own entries in File/More.
+      !def.builtInCommand && (key === "more" || def.group === key || (key === "file" && def.group === "export")));
     if (!commands.length) return;
     const group = document.createElement("div");
     group.className = "az-azunt-editor-group az-azunt-editor-custom-group";
@@ -3309,6 +3326,8 @@
     const def = effectiveCommands(instance).get(id);
     if (!def) return;
     if (instance.readOnly && def.requiresEdit) return;
+    // Keep the native popup in the original user gesture (no async host roundtrip).
+    if (def.builtInCommand) return runCommand(instance, def.builtInCommand);
     const selectionToken = def.captureSelection ? saveSelection(instance.element.id) : null;
     try {
       if (typeof def.execute === "function") {
@@ -3347,10 +3366,15 @@
     const group = String(raw.group || "tools").trim().toLowerCase();
     if (!menuNames.has(group) || group === "more") throw new Error("Unsupported command group.");
     const placement = String(raw.placement || "menu").trim().toLowerCase();
-    if (placement !== "menu" && placement !== "toolbar") throw new Error("Custom command placement must be Menu or Toolbar.");
+    if (!["menu", "toolbar", "pinnedtoolbar"].includes(placement))
+      throw new Error("Custom command placement must be Menu, Toolbar or PinnedToolbar.");
+    const builtInCommand = String(raw.builtInCommand || "").trim().toLowerCase();
+    if (builtInCommand && (placement !== "pinnedtoolbar" || !["preview", "print"].includes(builtInCommand) ||
+        raw.captureSelection === true || typeof raw.execute === "function"))
+      throw new Error("A native print action requires PinnedToolbar without a selection or host execute handler.");
     return {
       id: raw.id, label: raw.label.trim(), icon: String(raw.icon || "").slice(0, 8), group,
-      placement, requiresEdit: raw.requiresEdit === true || raw.captureSelection === true,
+      placement, builtInCommand, requiresEdit: raw.requiresEdit === true || raw.captureSelection === true,
       captureSelection: raw.captureSelection === true, blazor: isBlazor,
       execute: typeof raw.execute === "function" && !isBlazor ? raw.execute : undefined
     };
@@ -4616,6 +4640,7 @@
     }
     instance.toolbarSizeObserver?.disconnect();
     closeMenu(instance);
+    instance.toolbar?.querySelector(":scope > [data-pinned-toolbar]")?.remove();
     instance.controller.abort();
     instance.element.classList.remove("az-azunt-editor-fullscreen", "az-azunt-editor-image-drop-active");
     instance.observer?.disconnect();

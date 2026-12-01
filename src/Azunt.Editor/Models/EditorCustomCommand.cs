@@ -7,8 +7,11 @@ public sealed class EditorCustomCommand
     public string Label { get; set; } = string.Empty;
     /// <summary>File, Edit, Insert, Format, Table, Tools or Export.</summary>
     public string Group { get; set; } = "Tools";
-    /// <summary>Menu or Toolbar.</summary>
+    /// <summary>Menu, Toolbar (adaptive quick row), or PinnedToolbar (always-visible wrapping row).</summary>
     public string Placement { get; set; } = "Menu";
+    /// <summary>Optional native print action (preview or print), for PinnedToolbar only.
+    /// Runs synchronously in the browser instead of invoking a host callback.</summary>
+    public string? BuiltInCommand { get; set; }
     /// <summary>Optional short text/symbol for commands placed on the quick toolbar.</summary>
     public string? Icon { get; set; }
     /// <summary>Disable this command when the editor is read-only.</summary>

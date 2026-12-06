@@ -2631,8 +2631,25 @@
     const [pageWidth, pageHeight] = orientation === "landscape" ? [height, width] : [width, height];
     const style = `@page{size:${paper} ${orientation};margin:${margin}}` +
       `*{box-sizing:border-box}body{font:12pt/1.5 Arial,sans-serif;color:#1e293b;margin:0;background:#e9edf2}` +
-      `#azunt-print-controls{position:sticky;top:0;padding:12px;background:#e2e8f0;z-index:10;display:flex;align-items:center;gap:12px;flex-wrap:wrap}` +
-      `#azunt-print-controls button,#azunt-print-controls select{padding:8px 12px;cursor:pointer;font:inherit}` +
+      // The popup has no host stylesheet. Keep its toolbar styling self-contained
+      // and separate from the document typography and print layout below.
+      `#azunt-print-controls{position:sticky;top:0;left:0;z-index:10;display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:12px 16px;background:#f8fafc;border-bottom:1px solid #d8dee6;box-shadow:0 2px 6px rgba(15,23,42,.06);color:#1e293b;color-scheme:light;font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}` +
+      `#azunt-print-controls button,#azunt-print-controls select{min-height:36px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;cursor:pointer;transition:background-color .12s,border-color .12s}` +
+      `#azunt-print-controls button{display:inline-flex;align-items:center;justify-content:center;gap:8px;max-width:100%;padding:7px 14px;background:#2563eb;border-color:#2563eb;color:#fff;font-weight:600}` +
+      `#azunt-print-controls button svg{display:block;flex-shrink:0}` +
+      `#azunt-print-controls button:not(:disabled):hover{background:#1d4ed8;border-color:#1d4ed8}` +
+      `#azunt-print-controls button:not(:disabled):active{background:#1e40af;border-color:#1e40af}` +
+      `#azunt-print-controls button:disabled{background:#e2e8f0;border-color:#d8dee6;color:#64748b;cursor:not-allowed}` +
+      `#azunt-print-controls :is(button,select):focus-visible{outline:2px solid #2563eb;outline-offset:2px}` +
+      `#azunt-print-controls label{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;font-weight:500;color:#475569}` +
+      `#azunt-print-controls select{min-width:0;max-width:100%;padding:7px 10px;background:#fff;color:#1e293b;font-weight:500;text-overflow:ellipsis}` +
+      `#azunt-print-controls select:hover{border-color:#94a3b8}` +
+      `#azunt-print-controls .az-azunt-print-summary{margin-inline-start:auto;max-width:100%;font-size:12px;color:#64748b;overflow-wrap:anywhere}` +
+      `#azunt-print-controls [role="status"]{flex:1 0 100%;min-width:0;font-size:12px;color:#475569;overflow-wrap:anywhere}` +
+      `#azunt-print-controls [role="status"]:empty{display:none}` +
+      `#azunt-print-controls .az-azunt-print-warning{padding:8px 10px;border:1px solid #fcd34d;border-radius:6px;background:#fffbeb;color:#92400e}` +
+      `@media(max-width:700px){#azunt-print-controls .az-azunt-print-summary{margin-inline-start:0;flex-basis:100%}}` +
+      `@media(prefers-reduced-motion:reduce){#azunt-print-controls :is(button,select){transition:none}}` +
       `.az-azunt-print-page{margin:15px auto;padding:${margin};background:#fff;width:${pageWidth}mm;min-height:${pageHeight}mm;box-shadow:0 1px 12px #ccc;overflow-wrap:break-word}` +
       `.az-azunt-print-page:not([data-print-profile="document"]) img{max-width:100%;height:auto}` +
       `.az-azunt-print-page table{break-inside:auto}` +
@@ -2665,11 +2682,12 @@
     controls.id = "azunt-print-controls";
     const button = win.document.createElement("button");
     button.type = "button";
-    button.textContent = "Print / Save as PDF";
+    // Reuse the editor's own printer icon; append adopts it into the popup.
+    button.append(createCustomToolbarIcon("printer"), "Print / Save as PDF");
     button.disabled = true;
     controls.appendChild(button);
     const label = win.document.createElement("label");
-    label.textContent = "Layout: ";
+    label.textContent = "Layout";
     const select = win.document.createElement("select");
     select.setAttribute("aria-label", "Print layout");
     if (sharedCss) {
@@ -2683,7 +2701,10 @@
       select.appendChild(option);
     }
     label.appendChild(select); controls.appendChild(label);
-    controls.appendChild(win.document.createTextNode(`${paper} · ${orientation} · ${instance.page.margin} margins`));
+    const summary = win.document.createElement("span");
+    summary.className = "az-azunt-print-summary";
+    summary.textContent = `${paper} · ${orientation} · ${instance.page.margin} margins`;
+    controls.appendChild(summary);
     const status = win.document.createElement("span");
     status.setAttribute("role", "status"); status.textContent = "Preparing images…";
     controls.appendChild(status);
@@ -2724,6 +2745,7 @@
       const missing = images.some(image => !image.complete || !image.naturalWidth);
       status.textContent = [missing ? "Some images could not load. Check the preview before printing." : "",
         !sharedCss ? "Document styles unavailable. Review the Standard print layout before printing." : ""].filter(Boolean).join(" ");
+      status.classList.toggle("az-azunt-print-warning", !!status.textContent);
       button.disabled = false;
       return !missing && !!sharedCss;
     });

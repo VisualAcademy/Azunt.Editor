@@ -36,6 +36,36 @@ with sync_playwright() as p:
     assert abs(canvas.evaluate('e=>e.getBoundingClientRect().width') - 355.6*96/25.4) < 2
     assert popup.evaluate('window.opener === null')
     assert canvas.get_attribute('data-print-profile') == 'document'
+    # The popup toolbar is independent from host/editor document styles.
+    controls = popup.locator('#azunt-print-controls')
+    button = controls.get_by_role('button', name='Print / Save as PDF')
+    layout = controls.get_by_role('combobox', name='Print layout')
+    summary = controls.locator('.az-azunt-print-summary')
+    assert button.locator('svg').count() == 1
+    popup.emulate_media(reduced_motion="reduce")
+    popup.mouse.move(300, 200)
+    assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(37, 99, 235)'
+    assert button.evaluate('e=>getComputedStyle(e).borderRadius') == '6px'
+    assert button.bounding_box()['height'] == layout.bounding_box()['height']
+    assert 'Legal · landscape · normal margins' == summary.inner_text()
+    assert not controls.locator('[role="status"]').is_visible()
+    # Controls wrap within a narrow popup, even with a wide landscape page.
+    popup.set_viewport_size({'width': 360, 'height': 600})
+    for item in (button, layout, summary):
+        rect = item.bounding_box()
+        assert rect['x'] >= 0 and rect['x'] + rect['width'] <= 360, rect
+    popup.evaluate('window.scrollTo(0, 300)')
+    assert abs(controls.bounding_box()['y']) < 1
+    popup.evaluate('window.scrollTo(0, 0)')
+    popup.set_viewport_size({'width': 1280, 'height': 900})
+    popup.emulate_media(media='print')
+    assert not controls.is_visible()
+    popup.emulate_media(media='screen')
+    # Retain the same native print action after restyling.
+    popup.evaluate('()=>{window.__printCalls=0;window.print=()=>{window.__printCalls++}}')
+    button.click()
+    assert popup.evaluate('window.__printCalls') == 1
+    popup.emulate_media(media="null")
     counts = {}
     for profile, font, pad in [('standard',16,6),('compact',12,3),('comfortable',16,8)]:
         popup.locator('select[aria-label="Print layout"]').select_option(profile)
@@ -61,6 +91,7 @@ with sync_playwright() as p:
     failed = event.value
     failed.wait_for_selector('#azunt-print-controls button:enabled')
     assert 'Some images could not load' in failed.locator('[role="status"]').inner_text()
+    assert failed.locator('[role="status"]').evaluate('e=>e.classList.contains("az-azunt-print-warning")')
     assert not errors,errors
     print('PASS: native Print Preview profiles, legal landscape geometry, repeated headers, 80 records, missing-image warning, unchanged editor:', counts)
     browser.close()

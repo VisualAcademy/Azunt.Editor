@@ -2,7 +2,14 @@
 
 A lightweight rich-text editor for ASP.NET Core MVC, Razor Pages, and Blazor Server.
 
-Version: **0.8.15** · .NET 10
+Version: **0.8.16** · .NET 10
+
+## Empty HTML streaming (0.8.16)
+
+Blazor `GetHtmlAsync()` now safely returns an empty string for an empty editor.
+The save stream uses a UTF-8 BOM only when the document is empty; normal HTML,
+change callbacks, and the 16 MiB transfer limit remain unchanged.
+See [0.8.16 release notes](docs/release-0.8.16.md).
 
 ## Legacy HTML compatibility (0.8.15)
 

@@ -107,6 +107,7 @@ Setting the list replaces only Blazor-provided commands. It does not remove Java
 - JavaScript: `AzuntEditor.getHtml(id)`, `setHtml(id, html)`, `getPageSettings(id)`.
 - MVC/Razor Pages: use standard form posting with the configured `name` attribute.
 - Use the existing HTML streaming path in Blazor for large inline images; do not send HTML in custom command IDs.
+- `GetHtmlAsync()` returns an empty string for empty HTML. The internal save stream uses a UTF-8 BOM-only payload in that case to satisfy Blazor's positive-length stream requirement. The BOM is not part of the returned HTML or form value. Non-empty HTML and the 16 MB transfer limit are unchanged.
 
 ## Security and hosting
 

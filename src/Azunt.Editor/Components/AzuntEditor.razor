@@ -319,7 +319,9 @@
         await using (htmlStream)
         {
             await using var stream = await htmlStream.OpenReadStreamAsync(maxAllowedSize: MaxDocumentBytes);
-            using var reader = new StreamReader(stream, new UTF8Encoding(false, true));
+            // Empty documents use a BOM-only UTF-8 stream because Blazor requires
+            // a positive stream length. BOM detection preserves the empty string.
+            using var reader = new StreamReader(stream, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
             return await reader.ReadToEndAsync();
         }
     }

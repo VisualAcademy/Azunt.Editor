@@ -4650,7 +4650,11 @@
   // Pre-wrapping it causes "Supplied value is not a typed array or blob."
   // MVC/Razor Pages continue using getHtml and form submission.
   function getHtmlStream(id) {
-    return createHtmlBlob(getHtml(id));
+    const html = getHtml(id);
+    // Blazor rejects zero-length JS stream references. For an empty document,
+    // transfer only a UTF-8 BOM; StreamReader consumes it and returns "".
+    // Keep the actual HTML, form value and change callbacks unmodified.
+    return createHtmlBlob(html === "" ? "\uFEFF" : html);
   }
 
   function setHtml(id, html) {

@@ -46,7 +46,23 @@ assert.equal(calls.at(-1).method, 'OnHtmlStreamChanged');
 assert.equal(calls.at(-1).args[0].kind, 'stream');
 assert.ok(calls.at(-1).args[0].blob.size > 50_000);
 context.savedHtml = instance.html;
+context.originalLargeHtml = instance.html;
 const saved = vm.runInNewContext('getHtmlStream',context)('any-id');
 assert.ok(saved instanceof Blob, 'GetHtmlAsync must receive a raw Blob, not a pre-wrapped stream reference');
 assert.ok(saved.size > 50_000);
-console.log('PASS: ordinary interop for small edits; wrapped stream for callbacks; raw Blob for InvokeAsync Save');
+// Empty documents must still produce a positive-length raw stream for Blazor.
+instance.html = '';
+vm.runInNewContext('emit', context)(instance);
+assert.equal(instance.value.value, '');
+assert.equal(calls.at(-1).method, 'OnHtmlChanged');
+assert.equal(calls.at(-1).args[0], '');
+context.savedHtml = '';
+const empty = vm.runInNewContext('getHtmlStream', context)('any-id');
+assert.ok(empty instanceof Blob);
+assert.equal(empty.size, 3);
+Promise.all([empty.arrayBuffer(), saved.text()]).then(([bytes, html]) => {
+  assert.deepEqual([...new Uint8Array(bytes)], [0xEF, 0xBB, 0xBF]);
+  assert.equal(new TextDecoder().decode(bytes), '');
+  assert.equal(html, context.originalLargeHtml);
+  console.log('PASS: inline/stream routing, raw Save Blob, empty HTML BOM and unchanged large HTML');
+}).catch(error => { console.error(error); process.exitCode = 1; });

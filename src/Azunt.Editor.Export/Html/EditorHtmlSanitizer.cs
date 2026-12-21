@@ -7,6 +7,7 @@ namespace Azunt.Editor.Export.Html;
 /// </summary>
 public static class EditorHtmlSanitizer
 {
+    /// <summary>Maximum length of both the input and the returned HTML, in UTF-16 code units.</summary>
     public const int MaxHtmlCharacters = 12_000_000;
 
     /// <summary>
@@ -15,7 +16,7 @@ public static class EditorHtmlSanitizer
     /// removed to avoid unintended server-side requests and privacy leakage.
     /// </summary>
     public static string Sanitize(string html)
-        => SafeEditorDocument.Parse(html).ToSafeHtml();
+        => SanitizeCore(html, null);
 
     /// <summary>
     /// Explicit opt-in for host-owned image URLs. The callback must validate exact
@@ -25,6 +26,16 @@ public static class EditorHtmlSanitizer
     public static string Sanitize(string html, Func<string, bool> isManagedImageUrl)
     {
         ArgumentNullException.ThrowIfNull(isManagedImageUrl);
-        return SafeEditorDocument.Parse(html).ToSafeHtml(isManagedImageUrl);
+        return SanitizeCore(html, isManagedImageUrl);
+    }
+
+    private static string SanitizeCore(string html, Func<string, bool>? isManagedImageUrl)
+    {
+        // Encoding text as HTML entities can push a valid input past the parser's
+        // limit. Never hand a host a document that is too long to read back.
+        var result = SafeEditorDocument.Parse(html).ToSafeHtml(isManagedImageUrl);
+        if (result.Length > MaxHtmlCharacters)
+            throw new ArgumentException("Sanitized HTML exceeds the 12-million-character storage limit.", nameof(html));
+        return result;
     }
 }

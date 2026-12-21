@@ -2,7 +2,14 @@
 
 A lightweight rich-text editor for ASP.NET Core MVC, Razor Pages, and Blazor Server.
 
-Version: **0.8.16** · .NET 10
+Version: **0.8.17** · .NET 10
+
+## Sanitized document size (0.8.17)
+
+Both overloads of `EditorHtmlSanitizer.Sanitize` now check the encoded output
+against the same 12,000,000-character limit used when reading HTML. If encoding
+would put a document over that limit, the method throws `ArgumentException`
+before returning it to the host. See [0.8.17 release notes](docs/release-0.8.17.md).
 
 ## Empty HTML streaming (0.8.16)
 

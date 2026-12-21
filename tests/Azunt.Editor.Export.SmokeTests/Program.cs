@@ -62,7 +62,16 @@ using (var zip = new ZipArchive(new MemoryStream(excel.Content), ZipArchiveMode.
     Require(xml.Contains("<x:cols") || xml.Contains("<cols"), "XLSX defines readable column widths");
     Require(xml.Contains("=1+1"), "XLSX preserves cell text");
     Require(!xml.Contains("<f>"), "XLSX avoids formula injection");
-    Require(xml.Contains("<drawing"), "XLSX worksheet references an image drawing");
+    XNamespace sheetNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    XNamespace officeRel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    XNamespace packageRel = "http://schemas.openxmlformats.org/package/2006/relationships";
+    var drawingId = (string?)XDocument.Parse(xml).Root?.Element(sheetNs + "drawing")?.Attribute(officeRel + "id");
+    var sheetRelationships = XDocument.Parse(Read(zip, "xl/worksheets/_rels/sheet1.xml.rels"));
+    Require(!string.IsNullOrEmpty(drawingId) && sheetRelationships.Descendants(packageRel + "Relationship").Any(r =>
+        (string?)r.Attribute("Id") == drawingId &&
+        (string?)r.Attribute("Type") == officeRel.NamespaceName + "/drawing" &&
+        (string?)r.Attribute("Target") is "../drawings/drawing1.xml" or "/xl/drawings/drawing1.xml"),
+        "XLSX worksheet references an image drawing");
     Require(zip.Entries.Any(e => e.FullName.StartsWith("xl/media/", StringComparison.Ordinal)),
         "XLSX embeds an image binary");
     var drawing = Read(zip, "xl/drawings/drawing1.xml");
@@ -95,6 +104,32 @@ Require(EditorHtmlSanitizer.Sanitize("<a href='https://example.org/'>External</a
     "Safe HTTPS links are retained after persistence");
 Require(EditorHtmlSanitizer.Sanitize("<p title=\"ignored\">&lt;ok&gt;</p>").Contains("&lt;ok&gt;"),
     "Text entities remain encoded after HTML normalization");
+// Under the input cap, but each U+AC00 expands to eight characters (&#xAC00;).
+{
+    var expanded = "<p>" + new string('가', EditorHtmlSanitizer.MaxHtmlCharacters / 8) + "</p>";
+    foreach (var managed in new[] { false, true })
+    {
+        string Clean(string text) => managed
+            ? EditorHtmlSanitizer.Sanitize(text, _ => false)
+            : EditorHtmlSanitizer.Sanitize(text);
+        var valid = Clean("<p>확인 &amp; 검토 #{project_number}#</p>");
+        Require(Clean(valid) == valid && valid.Contains("#{project_number}#"),
+            "Encoded Unicode and literal tokens round-trip in both sanitizer overloads");
+        try
+        {
+            Clean(expanded);
+            throw new Exception("FAILED: Oversized encoded output must be rejected before storage");
+        }
+        catch (ArgumentException ex) when (ex.ParamName == "html") { }
+    }
+
+    // Seven tag characters and one ASCII character fill the final eight slots.
+    var boundary = "<p>" + new string('가', EditorHtmlSanitizer.MaxHtmlCharacters / 8 - 1) + "a</p>";
+    var saved = EditorHtmlSanitizer.Sanitize(boundary);
+    Require(saved.Length == EditorHtmlSanitizer.MaxHtmlCharacters &&
+        EditorHtmlSanitizer.Sanitize(saved) == saved, "HTML at the exact storage limit can be reloaded");
+}
+
 // 0.7.1: code blocks retain only a validated language and encoded source.
 var exportedCode = EditorHtmlSanitizer.Sanitize(
     "<pre data-language='javascript' onclick='bad()'><code>&lt;img src=x onerror=alert(1)&gt;</code></pre>");
@@ -354,7 +389,16 @@ using (var storedProvider = new ServiceCollection()
     {
         var file = await storedExporter.ExportAsync($"<p><img src='{storedImageUrl}' alt='Stored image'></p>", format);
         using var zip = new ZipArchive(new MemoryStream(file.Content), ZipArchiveMode.Read);
-        Require(zip.Entries.Any(e => e.FullName.Contains("/media/", StringComparison.Ordinal)),
+        var expected = Convert.FromBase64String(samplePng);
+        Require(zip.Entries.Any(e =>
+        {
+            if (!e.FullName.StartsWith("media/", StringComparison.Ordinal) &&
+                !e.FullName.Contains("/media/", StringComparison.Ordinal)) return false;
+            using var stream = e.Open();
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            return bytes.ToArray().SequenceEqual(expected);
+        }),
             $"{format} embeds a host-resolved image");
     }
 }

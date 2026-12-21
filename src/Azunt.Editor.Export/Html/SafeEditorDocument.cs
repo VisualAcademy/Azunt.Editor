@@ -76,7 +76,7 @@ internal sealed class SafeEditorDocument
     public static SafeEditorDocument Parse(string html)
     {
         ArgumentNullException.ThrowIfNull(html);
-        if (html.Length > 12_000_000)
+        if (html.Length > EditorHtmlSanitizer.MaxHtmlCharacters)
             throw new ArgumentException("HTML exceeds the 12-million-character export limit.", nameof(html));
 
         var doc = new SafeEditorDocument();

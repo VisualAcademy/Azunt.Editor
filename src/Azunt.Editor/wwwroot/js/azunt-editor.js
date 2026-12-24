@@ -1123,6 +1123,22 @@
       Array.from(row.cells).every(cell => cell.colSpan === 1 && cell.rowSpan === 1));
   }
 
+  // A complete row provides one measurable cell per logical column.
+  function columnResizeRow(table) {
+    let reference = null, count = 0;
+    for (const row of table.rows) {
+      let columns = 0;
+      for (const cell of row.cells) {
+        if (cell.rowSpan !== 1) return null;
+        columns += cell.colSpan;
+      }
+      if (columns < 2 || columns > 10 || (count && columns !== count)) return null;
+      count = columns;
+      if (!reference && row.cells.length === count) reference = row;
+    }
+    return reference;
+  }
+
   function positionTableControls(instance) {
     if (instance.tableMove || instance.tableColumnResize) return;
     const table = instance.selectedTable;
@@ -1171,8 +1187,8 @@
       return;
     }
     instance.selectedTable = table;
-    const count = table.rows[0]?.cells.length || 0;
-    instance.tableColumnIndex = rectangularTable(table)
+    const count = columnResizeRow(table)?.cells.length;
+    instance.tableColumnIndex = count
       ? Math.min(Math.max(0, column), count - 2) : column;
     positionTableControls(instance);
   }
@@ -1195,13 +1211,14 @@
     const rowRect = row.getBoundingClientRect();
     const candidates = [];
     const add = (axis, index, distance) => {
-      if (index >= 0 && distance <= 5) candidates.push({ table, axis, index, distance });
+      if (index >= 0 && distance <= 5) candidates.push({ table, axis, index, distance, reference: row });
     };
     const col = cell.cellIndex;
     const tableRect = table.getBoundingClientRect();
     if (rectangularTable(table, 1) && y >= tableRect.top && y <= tableRect.bottom)
       add("outer", 0, Math.abs(x - tableRect.right));
-    if (directCell && (Math.abs(x - rect.left) <= 5 || Math.abs(x - rect.right) <= 5) && rectangularTable(table)) {
+    if (directCell && (Math.abs(x - rect.left) <= 5 || Math.abs(x - rect.right) <= 5) &&
+        row.cells.length === columnResizeRow(table)?.cells.length) {
       if (col > 0) add("column", col - 1, Math.abs(x - rect.left));
       if (col < row.cells.length - 1) add("column", col, Math.abs(x - rect.right));
     }
@@ -1232,7 +1249,7 @@
       handle.style.width = `${Math.max(0, right - left)}px`;
       handle.style.height = "10px";
     } else {
-      const edge = axis === "outer" ? rect.right : table.rows[0].cells[index].getBoundingClientRect().right;
+      const edge = axis === "outer" ? rect.right : target.reference.cells[index].getBoundingClientRect().right;
       handle.style.left = `${edge - host.left - 5}px`;
       handle.style.top = `${top - host.top}px`;
       handle.style.width = "10px";
@@ -1348,7 +1365,8 @@
     const table = target?.table;
     if (event.button !== 0 || !editableTable(instance, table) || instance.tableMove || instance.tableColumnResize) return;
     const { axis, index } = target;
-    if (axis === "column" && (!rectangularTable(table) || index < 0 || index >= table.rows[0].cells.length - 1)) return;
+    const reference = axis === "column" ? columnResizeRow(table) : table.rows[0];
+    if (axis === "column" && (!reference || index < 0 || index >= reference.cells.length - 1)) return;
     if (axis === "outer" && !rectangularTable(table, 1)) return;
     if (axis === "row" && (!table.rows[index] || Array.from(table.rows).some(r => Array.from(r.cells).some(c => c.rowSpan !== 1)))) return;
     event.preventDefault();
@@ -1356,7 +1374,7 @@
     if (instance.contextTools) instance.contextTools.hidden = true;
     remember(instance);
     const scale = viewScale(instance);
-    const widths = Array.from(table.rows[0].cells, c => c.getBoundingClientRect().width / scale);
+    const widths = Array.from(reference.cells, c => c.getBoundingClientRect().width / scale);
     const total = widths.reduce((a, b) => a + b, 0);
     if ((axis === "column" || axis === "outer") && total <= 0) return;
     const parent = table.parentElement;
@@ -1374,23 +1392,27 @@
         return minimum * total / Math.max(1, width);
       }))) : 0;
     const row = axis === "row" ? table.rows[index] : null;
-    instance.tableColumnResize = { table, axis, index, pointerId: event.pointerId,
+    instance.tableColumnResize = { table, axis, index, reference, pointerId: event.pointerId,
       startX: event.clientX, startY: event.clientY, widths, total, changed: false,
       row, rowHeight: row ? row.getBoundingClientRect().height / scale : undefined, savedHeight: row?.style.height,
       savedLayout: table.style.tableLayout, savedTableWidth: table.style.width,
       availableWidth, tableWidth, minTableWidth,
       savedWidths: axis !== "row" ? Array.from(table.rows, r => Array.from(r.cells, cell => cell.style.width)) : null };
     instance.tableColumnHandle.classList.add("az-is-dragging");
-    positionTableResizeHandle(instance, target);
+    positionTableResizeHandle(instance, instance.tableColumnResize);
     try { instance.tableColumnHandle.setPointerCapture(event.pointerId); } catch (_) { /* optional */ }
   }
 
   function applyTableColumnWidths(table, widths, total) {
-    table.style.tableLayout = "fixed";
+    // Fixed layout reads only the first row, which may be a merged heading.
+    table.style.tableLayout = table.rows[0].cells.length === widths.length ? "fixed" : "";
     for (const row of Array.from(table.rows)) {
-      for (let col = 0; col < widths.length; col++) {
-        const percent = (widths[col] * 100 / total).toFixed(3);
-        row.cells[col].style.width = percent === "100.000" ? "100%" : `${percent}%`;
+      let col = 0;
+      for (const cell of row.cells) {
+        let width = 0;
+        for (let i = 0; i < cell.colSpan; i++) width += widths[col++];
+        const percent = (width * 100 / total).toFixed(3);
+        cell.style.width = percent === "100.000" ? "100%" : `${percent}%`;
       }
     }
   }

@@ -12,8 +12,8 @@ In Edit mode, hover over a table or click one of its cells to display the small 
 
 In Edit mode, select a cell or hover near the right edge of a cell. Drag the **blue vertical column grip** to distribute width between the adjacent columns without changing the table's total width. **Left/Right arrow** on the focused grip adjusts the width by approximately 8 pixels per keypress. Use Ctrl+Z to undo.
 
-- Available for simple rectangular tables with **2–10 columns**, without merged cells or row spans. Merge/split remains available as before; column resizing is disabled for merged tables to prevent corrupt geometry.
-- Cells keep a minimum width, and columns are represented as bounded percentages on `<td>` / `<th>` with `table-layout:fixed` on `<table>`.
+- Drag from an unmerged row in tables with **2–10 columns**. Other rows may use horizontal merges if every row covers the same number of columns. Vertical spans and tables without a complete unmerged row are unsupported.
+- Cells keep a minimum width, and columns are represented as bounded percentages on `<td>` / `<th>` with merged cells receiving the sum of their column widths. Tables use fixed layout unless the first row contains a merge, in which case automatic layout lets the browser use widths from later rows.
 - HTML sanitize routines for the browser, server View, and export HTML allow only percentage widths (0–100 with at most 3 decimal places) and the literal `table-layout:fixed`. Arbitrary styles, script/event attributes, and resize UI are not saved.
 - The dedicated grips are **outside `contenteditable`** and are not present in `getHtml()`, the form value, View markup, or exported HTML.
 - Moving a table or finishing a column drag commits one Undo snapshot; canceled gestures do not commit changes. A mode switch cancels incomplete gestures before serializing.

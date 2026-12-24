@@ -2,7 +2,12 @@
 
 A lightweight rich-text editor for ASP.NET Core MVC, Razor Pages, and Blazor Server.
 
-Version: **0.8.17** · .NET 10
+Version: **0.8.18** · .NET 10
+
+## Column resizing with horizontal merges (0.8.18)
+
+Drag a column boundary in an unmerged row even when other rows contain
+merged cells. See [0.8.18 release notes](docs/release-0.8.18.md).
 
 ## Sanitized document size (0.8.17)
 

@@ -3,6 +3,7 @@ Run: python tests/editor-toolbar-split-080-browser.py
 The browser fixture mirrors EditorMarkup; static checks verify the source contract.
 """
 import asyncio
+import os
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -30,8 +31,8 @@ def split(name, compact):
         return f'''<span class="az-azunt-editor-tool-split az-azunt-editor-form-split" role="group" aria-label="Insert HTML form control">
           <button class="az-azunt-editor-button az-azunt-editor-form-primary" type="button" {cmd}="form-checkbox-checked">☑</button>
           <button class="az-azunt-editor-button az-azunt-editor-form-dropdown" type="button" data-azunt-menu="controls" aria-expanded="false" aria-haspopup="dialog">▾</button></span>'''
-    return f'''<span class="az-azunt-editor-tool-split az-code-toolbar" role="group" aria-label="Insert code block">
-          <button class="az-azunt-editor-button az-code-toolbar-primary" type="button" {cmd}="code-block">&lt;/&gt;</button>
+    return f'''<span class="az-azunt-editor-tool-split az-code-toolbar" role="group" aria-label="HTML source and code blocks">
+          <button class="az-azunt-editor-button az-code-toolbar-primary" type="button" {cmd}="source" title="Edit HTML source" aria-label="Edit HTML source">&lt;/&gt;</button>
           <button class="az-azunt-editor-button az-code-toolbar-dropdown" type="button" data-azunt-menu="codepicker" aria-expanded="false" aria-haspopup="dialog">▾</button></span>'''
 
 
@@ -51,9 +52,22 @@ def fixture():
     return html
 
 
+async def check_source_toggle(root, toolbar):
+    primary = toolbar.locator('.az-code-toolbar-primary')
+    source = root.locator('[data-azunt-source]')
+    canvas = root.locator('.az-azunt-editor-canvas')
+    await primary.click()
+    assert await source.is_visible() and await canvas.is_hidden()
+    assert await root.locator('[data-code-panel]').is_hidden()
+    await source.fill('<p><strong>Edited</strong></p>')
+    await primary.click()
+    assert await source.is_hidden() and await canvas.is_visible()
+    assert await canvas.locator('strong').inner_text() == 'Edited'
+
+
 async def main():
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
+        browser = await pw.chromium.launch(executable_path=os.getenv('AZUNT_TEST_CHROMIUM', '/usr/bin/chromium'), headless=True,
                                            args=['--no-sandbox', '--disable-dev-shm-usage'])
         try:
             for scheme in ('light', 'dark'):
@@ -100,15 +114,30 @@ async def main():
                 await insert.locator('[data-azunt-menu="controls"]').click()
                 assert await menu.locator('[data-command="form-radio"]').count() == 1
                 await page.keyboard.press('Escape')
+                await check_source_toggle(root, insert)
+                await root.locator('[data-azunt-menu="view"]').click()
+                assert await menu.locator('[data-command="source"]').is_visible()
+                await page.keyboard.press('Escape')
+                await root.locator('[data-azunt-menu="more"]').click()
+                assert await menu.locator('[data-command="source"]:visible').count() == 1
+                await page.keyboard.press('Escape')
                 await insert.locator('[data-azunt-menu="codepicker"]').click()
                 assert await menu.locator('[data-command="code-block-sql"]').count() == 1
                 await menu.locator('[data-command="code-block-sql"]').click()
                 assert await root.locator('[data-code-panel]').is_visible()
+                assert await root.locator('[data-code-language]').input_value() == 'sql'
                 await root.locator('[data-code-cancel]').click()
                 # Switching to classic retains one connected split group for each tool.
                 await page.evaluate('AzuntEditor.setToolbarMode("browser-test", "Classic")')
                 classics = root.locator('[data-classic-groups] .az-azunt-editor-tool-split')
                 assert await classics.count() == 3
+                classic = root.locator('[data-classic-groups]')
+                assert await classic.locator('[data-command="source"]:visible').count() == 1
+                await check_source_toggle(root, classic)
+                await classic.locator('[data-azunt-menu="codepicker"]').click()
+                await menu.locator('[data-command="code-block-csharp"]').click()
+                assert await root.locator('[data-code-language]').input_value() == 'csharp'
+                await root.locator('[data-code-cancel]').click()
                 cboxes = [await classics.nth(i).bounding_box() for i in range(3)]
                 assert all(abs(b['height'] - 34) <= 1 for b in cboxes), cboxes
                 await classics.nth(0).locator('[data-azunt-menu="tablepicker"]').click()
@@ -117,7 +146,7 @@ async def main():
                 assert not errors, (scheme, errors)
                 if scheme == 'light':
                     await page.evaluate('AzuntEditor.setToolbarMode("browser-test", "Compact")')
-                    await page.screenshot(path='/mnt/data/Azunt.Editor.0.8.0-toolbar-preview.png')
+                    await page.screenshot(path=ROOT / 'artifacts' / 'toolbar-preview.png')
                 await page.close()
             print('PASS: Insert grouping, unified 34px split controls, Table/Form/Code commands, menu, Classic, dark mode')
         finally:

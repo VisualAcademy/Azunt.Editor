@@ -432,9 +432,9 @@ public static class EditorMarkup
         void CodeSplit(bool compact)
         {
             var commandAttribute = compact ? "data-quick-command" : "data-command";
-            w.Append("<span class=\"az-azunt-editor-tool-split az-code-toolbar\" role=\"group\" aria-label=\"Insert code block\">")
+            w.Append("<span class=\"az-azunt-editor-tool-split az-code-toolbar\" role=\"group\" aria-label=\"HTML source and code blocks\">")
                 .Append("<button").Append(toolbarTabIndex).Append(" type=\"button\" class=\"az-azunt-editor-button az-code-toolbar-primary\" ")
-                .Append(commandAttribute).Append("=\"code-block\" title=\"Insert C# code block\" aria-label=\"Insert C# code block\">&lt;/&gt;</button>")
+                .Append(commandAttribute).Append("=\"source\" title=\"Edit HTML source\" aria-label=\"Edit HTML source\">&lt;/&gt;</button>")
                 .Append("<button").Append(toolbarTabIndex).Append(" type=\"button\" class=\"az-azunt-editor-button az-code-toolbar-dropdown\" ")
                 .Append("data-azunt-menu=\"codepicker\" aria-haspopup=\"dialog\" aria-expanded=\"false\" ")
                 .Append("aria-label=\"Choose code language\" title=\"Choose code language\">▾</button></span>");

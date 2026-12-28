@@ -133,12 +133,17 @@ Require(pastedViewer.Contains("<tfoot>"), "Pasted table footer survives Viewer")
 Require(!pastedViewer.Contains("Hidden metadata") && !pastedViewer.Contains("body{color:red}"),
     "Source page head is not inserted into View");
 
-// 0.7.1: code blocks remain inert in SSR, with a validated language and encoded source.
+// Both toolbar modes pair HTML source editing with a code language picker.
 var codeToolbar = EditorMarkup.Render("code-ui", "Html");
-Require(codeToolbar.Contains("data-quick-command=\"code-block\""), "Compact code action");
-Require(codeToolbar.Contains("data-command=\"code-block\""), "Classic code action");
-Require(codeToolbar.Contains("data-azunt-menu=\"codepicker\""), "Code language picker available");
+foreach (var commandAttribute in new[] { "data-quick-command", "data-command" })
+{
+    Require(codeToolbar.Contains($"az-code-toolbar-primary\" {commandAttribute}=\"source\" title=\"Edit HTML source\" aria-label=\"Edit HTML source\""),
+        $"HTML source action on the {commandAttribute} split button");
+}
+Require(codeToolbar.Split("data-azunt-menu=\"codepicker\"").Length == 3, "Code language dropdown on both toolbars");
 Require(codeToolbar.Contains("data-code-text") && codeToolbar.Contains("data-code-apply"), "Code editor textarea and Apply action");
+
+// 0.7.1: code blocks remain inert in SSR, with a validated language and encoded source.
 var codeViewer = EditorViewerSanitizer.Sanitize(
     "<pre data-language='html' onclick='alert(1)'><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>");
 Require(codeViewer.Contains("class=\"az-code-block\" data-language=\"html\""), "Safe code language survives View");

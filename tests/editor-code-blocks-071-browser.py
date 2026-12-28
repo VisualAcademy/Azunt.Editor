@@ -1,5 +1,6 @@
 """0.7.1 programming code block regression. Run: python tests/editor-code-blocks-071-browser.py"""
 import asyncio
+import os
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -13,7 +14,7 @@ CODE_PANEL = '''<div class="az-code-panel" data-code-panel hidden role="group" a
 
 async def main():
   async with async_playwright() as pw:
-    browser = await pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+    browser = await pw.chromium.launch(executable_path=os.getenv('AZUNT_TEST_CHROMIUM', '/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     try:
       page = await browser.new_page(viewport={'width':1100,'height':850})
       errors=[]
@@ -21,7 +22,7 @@ async def main():
       html = FIXTURE.replace('<div class="az-azunt-editor-canvas"', CODE_PANEL+'<div class="az-azunt-editor-canvas"')
       html = html.replace('</div>\n<div class="az-azunt-editor-canvas"', '</div>\n<div class="az-azunt-editor-canvas"')
       # Add code triggers to an existing toolbar while leaving all baseline controls unchanged.
-      html = html.replace('<div class="az-azunt-editor-canvas"', '<div class="az-code-toolbar"><button data-quick-command="code-block" type="button">Code</button><button data-azunt-menu="codepicker" type="button">▾</button></div><div class="az-azunt-editor-canvas"')
+      html = html.replace('<div class="az-azunt-editor-canvas"', '<div class="az-code-toolbar"><button data-quick-command="source" type="button">&lt;/&gt;</button><button data-azunt-menu="codepicker" type="button">▾</button></div><div class="az-azunt-editor-canvas"')
       await page.set_content(html)
       await page.add_style_tag(content=CSS)
       await page.add_script_tag(content=JS)
@@ -33,7 +34,8 @@ async def main():
         document.querySelector('#browser-test .az-azunt-editor-toolbar').appendChild(el);
       }''')
       await page.evaluate('AzuntEditor.mount("browser-test")')
-      await root.locator('[data-quick-command="code-block"]').click()
+      await root.locator('[data-azunt-menu="codepicker"]').click()
+      await root.locator('[data-command="code-block-csharp"]').click()
       assert await panel.is_visible()
       sample = 'public class Demo {\n    string value = "<script>alert(1)</script>";\n    // harmless comment\n}'
       await panel.locator('textarea').fill(sample)

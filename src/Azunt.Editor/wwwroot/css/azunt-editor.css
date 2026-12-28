@@ -923,6 +923,9 @@
   color: #1e40af;
 }
 .az-azunt-editor .az-azunt-editor-toolbar .az-code-toolbar-primary { font: 600 12px/1 ui-monospace, Consolas, monospace; }
+/* Classic and More include both groups. Keep the standalone source action in File and View. */
+.az-azunt-editor :is([data-classic-groups], [data-menu-panel]):has(.az-code-toolbar-primary[data-command="source"])
+  [data-group-label="Document"] > [data-command="source"] { display: none; }
 .az-azunt-editor .az-azunt-editor-toolbar .az-azunt-editor-form-primary { font-size: 17px; }
 .az-azunt-editor[data-toolbar-mode="compact"] .az-azunt-editor-quick-controls > .az-azunt-editor-tool-split { align-self: center; }
 @media (pointer: coarse) {

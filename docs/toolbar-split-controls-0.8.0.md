@@ -1,5 +1,8 @@
 # Azunt.Editor 0.8.0 — Toolbar split controls layout
 
+As of [0.8.19](release-0.8.19.md), the primary `</>` button edits the document's
+HTML source. The dropdown still inserts code blocks. The layout below describes 0.8.0.
+
 ## Overview
 
 The Compact toolbar now groups the Table, HTML form control, and Code buttons

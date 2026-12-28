@@ -5,9 +5,10 @@ for **C#**, **JavaScript**, **SQL**, **HTML**, and **CSS**. No code is executed 
 
 ## Usage
 
-1. Position the cursor in Edit mode, choose the **Code** split button or the Insert menu.
-2. Use **Code** for C# or **▾** to pick a language, enter literal code in the textarea,
-   then select **Apply code**. Tab inserts four spaces; Escape closes the editor.
+1. Position the cursor in Edit mode and open the arrow beside `</>` or the **Insert** menu.
+   The main `</>` button edits the document's HTML source.
+2. Choose a language, enter literal code in the textarea, then select **Apply code**.
+   Tab inserts four spaces. Escape closes the editor.
 3. Edit a saved code block by double-clicking it or selecting its **Edit** action.
 4. **Copy** copies the literal code with no HTML or token markup (Clipboard API
    requires a secure context); View mode exposes Copy but no Edit button.

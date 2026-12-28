@@ -2,7 +2,13 @@
 
 A lightweight rich-text editor for ASP.NET Core MVC, Razor Pages, and Blazor Server.
 
-Version: **0.8.18** · .NET 10
+Version: **0.8.19** · .NET 10
+
+## HTML source shortcut (0.8.19)
+
+Select `</>` to edit the document's HTML in either toolbar. Select it again
+to apply the changes. Use the adjacent arrow to insert a code block.
+See the [0.8.19 release notes](docs/release-0.8.19.md).
 
 ## Column resizing with horizontal merges (0.8.18)
 
@@ -132,7 +138,7 @@ initial viewing does not depend on the editor JavaScript or a SignalR circuit.
 
 ## Programming code blocks (0.7.2)
 
-Use the **Code** split button in either toolbar (or the Insert menu) to add C#,
+Use the arrow beside `</>` in either toolbar or the **Insert** menu to add C#,
 JavaScript, SQL, HTML, or CSS snippets. A dedicated textarea edits the literal
 source code. Existing blocks can be edited by double-clicking or selecting Edit;
 Copy copies the original source, not the syntax-coloring markup.

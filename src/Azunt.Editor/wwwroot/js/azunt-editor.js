@@ -37,13 +37,19 @@
   const maxHistoryEntries = 60;
   const allowedFonts = new Set(["Arial", "Georgia", "Times New Roman", "Verdana", "Segoe UI", "Segoe Script", "Lucida Handwriting", "Brush Script MT", "Apple Chancery", "Noto Sans KR", "Malgun Gothic"]);
   const hexColor = /^#[0-9a-f]{6}$/i;
-  const codeLanguages = Object.freeze(["csharp", "javascript", "sql", "html", "css"]);
+  const codeLanguages = new Map([["csharp", "C#"], ["javascript", "JavaScript"], ["sql", "SQL"], ["html", "HTML"], ["css", "CSS"]]);
+  const extendedLanguages = new Map([...codeLanguages, ["c", "C"], ["cpp", "C++"], ["java", "Java"], ["python", "Python"], ["output", "Output"]]);
+  const languageAliases = new Map([["markup", "html"], ["cs", "csharp"], ["js", "javascript"], ["c++", "cpp"], ["py", "python"]]);
   const maxCodeCharacters = 100000;
   const codeKeywords = {
     csharp: new Set("abstract as async await base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params partial private protected public readonly record ref return sbyte sealed short sizeof static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using var virtual void volatile while yield get set init required global file".split(" ")),
     javascript: new Set("async await break case catch class const continue debugger default delete do else export extends false finally for from function get if import in instanceof let new null of return set static super switch this throw true try typeof undefined var void while with yield".split(" ")),
     sql: new Set("ADD ALL ALTER AND AS ASC BEGIN BETWEEN BY CASE CAST CHECK COLUMN COMMIT CONSTRAINT COUNT CREATE CROSS DATABASE DEFAULT DELETE DESC DISTINCT DROP ELSE END EXISTS FALSE FOREIGN FROM FULL GROUP HAVING IN INDEX INNER INSERT INTO IS JOIN KEY LEFT LIKE LIMIT NOT NULL ON OR ORDER OUTER PRIMARY REFERENCES RIGHT ROLLBACK SELECT SET TABLE THEN TOP TRUE UNION UNIQUE UPDATE VALUES VIEW WHEN WHERE WITH".split(" ")),
     css: new Set("inherit initial unset revert important auto none block flex grid inline solid absolute relative fixed sticky var calc rgb rgba url display position color background border margin padding width height font transform transition content".split(" ")),
+    c: new Set("auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while".split(" ")),
+    cpp: new Set("auto bool break case catch char class const constexpr continue default delete do double else enum explicit extern false float for if inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename unsigned using virtual void while".split(" ")),
+    java: new Set("abstract boolean break byte case catch char class const continue default do double else enum extends false final finally float for if implements import instanceof int interface long native new null package private protected public return short static super switch synchronized this throw throws true try void while".split(" ")),
+    python: new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" ")),
     html: new Set()
   };
   const allowedPageSizes = new Set(["A4", "Letter", "Legal"]);
@@ -86,8 +92,26 @@
     return null;
   }
 
+  function codeLanguageFor(pre, code, extended) {
+    let language = pre.getAttribute("data-language");
+    if (codeLanguages.has(language)) return language;
+    if (extended !== true) return null;
+    // Decorated blocks have display-only siblings. Only infer legacy classes on
+    // standalone code, otherwise ordinary preformatted text could be lost.
+    if (extendedLanguages.has(language)) return language;
+    if (Array.from(pre.childNodes).some(n => n !== code && (n.nodeType !== Node.TEXT_NODE || n.textContent.trim()))) return null;
+    language = language || code.getAttribute("data-language");
+    if (!language) {
+      const token = [...code.classList, ...pre.classList].find(t => /^lang(?:uage)?-/i.test(t));
+      language = token?.slice(token.indexOf("-") + 1);
+    }
+    language = language?.toLowerCase();
+    language = languageAliases.get(language) || language;
+    return extendedLanguages.has(language) ? language : null;
+  }
+
   // This is editor-side cleanup, not a substitute for server-side validation of untrusted HTML.
-  function sanitizeHtml(html) {
+  function sanitizeHtml(html, extendedCodeBlocks = false) {
     const inert = document.createElement("template");
     inert.innerHTML = typeof html === "string" ? html : "";
     const output = document.createElement("div");
@@ -108,13 +132,14 @@
       // not introduce text/password/file inputs or submit host application forms.
       if (tag === "input" && !["checkbox", "radio"].includes((node.getAttribute("type") || "").toLowerCase())) return;
       const clean = document.createElement(tag === "font" ? "span" : tag);
-      if (tag === "pre" && codeLanguages.includes(node.getAttribute("data-language"))) {
+      if (tag === "pre") {
         const source = Array.from(node.children).find(child => child.localName === "code");
-        if (source) {
+        const language = source && codeLanguageFor(node, source, extendedCodeBlocks);
+        if (language) {
           const raw = source.textContent || "";
           if (raw.length <= maxCodeCharacters) {
             clean.className = "az-code-block";
-            clean.setAttribute("data-language", node.getAttribute("data-language"));
+            clean.setAttribute("data-language", language);
             const code = document.createElement("code");
             code.textContent = raw;
             clean.appendChild(code);
@@ -279,12 +304,14 @@
   const codePatterns = {
     csharp: /(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/|@"(?:[^"]|"")*"|\$?"(?:\\[\s\S]|[^"\\])*"|'(?:\\.|[^'\\])*'|\b0x[0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.[\d_]+)?\b|\b[A-Za-z_][\w]*\b)/g,
     javascript: /(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\b0x[0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.[\d_]+)?\b|\b[A-Za-z_$][\w$]*\b)/g,
+    python: /(?:#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d[\d_]*(?:\.[\d_]+)?\b|\b[A-Za-z_][\w]*\b)/g,
     sql: /(?:--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][\w]*\b)/g,
     html: /(?:<!--[\s\S]*?-->|<\/?[A-Za-z][\w:-]*|\b[A-Za-z_:][\w:.-]*(?=\s*=)|"[^"]*"|'[^']*'|&(?:#[0-9]+|#x[0-9a-fA-F]+|[A-Za-z]+);)/g,
     css: /(?:\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[0-9a-fA-F]{3,8}\b|@[A-Za-z-]+|--[\w-]+|[A-Za-z-]+(?=\s*:)|\b\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|pt|s|ms)?\b|\b[A-Za-z_][\w-]*\b)/g
   };
   function codeTokenType(language, word, matchIndex, source) {
-    if ((language === "sql" && /^--/.test(word)) ||
+    if ((language === "python" && word.startsWith("#")) ||
+        (language === "sql" && /^--/.test(word)) ||
         (language !== "sql" && language !== "html" && /^\/\//.test(word)) ||
         /^\/\*/.test(word) || /^<!--/.test(word)) return "comment";
     if (/^(?:['"`]|@"|\$")/.test(word)) return "string";
@@ -307,7 +334,7 @@
 
   function highlightCodeText(code, language, source) {
     const fragment = document.createDocumentFragment();
-    const tokens = codePatterns[language];
+    const tokens = ["c", "cpp", "java"].includes(language) ? codePatterns.csharp : codePatterns[language];
     if (!tokens) { code.textContent = source; return; }
     let offset = 0;
     for (const match of source.matchAll(tokens)) {
@@ -386,7 +413,7 @@
   function decorateCodeBlocks(instance) {
     instance.canvas.querySelectorAll('pre[data-language]').forEach(block => {
       const language = block.getAttribute("data-language");
-      if (!codeLanguages.includes(language)) return;
+      if (!instance.codeLanguages.has(language)) return;
       const code = Array.from(block.children).find(child => child.localName === "code");
       if (!code) return;
       block.classList.add("az-code-block");
@@ -406,7 +433,7 @@
         actions.contentEditable = "false";
         const label = document.createElement("span");
         label.className = "az-code-language";
-        label.textContent = language === "csharp" ? "C#" : language === "javascript" ? "JavaScript" : language.toUpperCase();
+        label.textContent = instance.codeLanguages.get(language);
         actions.appendChild(label);
         if (!instance.readOnly) {
           const edit = document.createElement("button");
@@ -429,7 +456,7 @@
 
   function openCodePanel(instance, language = "csharp", block = null) {
     if (instance.readOnly || instance.sourceMode || !instance.codePanel) return;
-    const validLanguage = codeLanguages.includes(language) ? language : "csharp";
+    const validLanguage = instance.codeLanguages.has(language) ? language : "csharp";
     instance.editingCodeBlock = block && instance.canvas.contains(block) ? block : null;
     instance.codeLanguage.value = validLanguage;
     instance.codeText.value = instance.editingCodeBlock?.querySelector("code")?.textContent || "";
@@ -447,10 +474,12 @@
     const text = instance.codeText.value;
     if (text.length > maxCodeCharacters) return message(instance, "Code block exceeds 100,000 characters.", "warning");
     const language = instance.codeLanguage.value;
-    if (!codeLanguages.includes(language)) return;
+    if (!instance.codeLanguages.has(language)) return;
     const existing = instance.editingCodeBlock;
     closeCodePanel(instance);
     if (existing && instance.canvas.contains(existing)) {
+      if (instance.extendedCodeBlocks && existing.dataset.language !== language)
+        existing.querySelector(".az-code-actions")?.remove();
       existing.setAttribute("data-language", language);
       const code = existing.querySelector("code");
       code.textContent = text;
@@ -492,7 +521,7 @@
   }
 
   function readHtml(instance) {
-    return sanitizeHtml(instance.sourceMode ? instance.source.value : instance.canvas.innerHTML);
+    return sanitizeHtml(instance.sourceMode ? instance.source.value : instance.canvas.innerHTML, instance.extendedCodeBlocks);
   }
 
   function createHtmlBlob(html) {
@@ -631,7 +660,7 @@
     // textContent excludes image Base64 and HTML markup. Do not treat code or
     // attributes as words, and do not persist view-only counters into HTML.
     let text = instance.sourceMode
-      ? (() => { const node = document.createElement("div"); node.innerHTML = sanitizeHtml(instance.source.value); return node.textContent || ""; })()
+      ? (() => { const node = document.createElement("div"); node.innerHTML = sanitizeHtml(instance.source.value, instance.extendedCodeBlocks); return node.textContent || ""; })()
       : instance.canvas.innerText || instance.canvas.textContent || "";
     // Code Copy/Edit UI is not part of the document and must not affect counts.
     if (!instance.sourceMode && instance.canvas.querySelector('.az-code-actions')) {
@@ -876,7 +905,7 @@
     // A pending image should never appear after source HTML has been edited.
     instance.imageInsertGeneration++;
     if (!instance.sourceMode) {
-      instance.source.value = sanitizeHtml(instance.canvas.innerHTML);
+      instance.source.value = sanitizeHtml(instance.canvas.innerHTML, instance.extendedCodeBlocks);
       instance.source.hidden = false;
       instance.canvas.hidden = true;
       instance.sourceMode = true;
@@ -885,7 +914,7 @@
       updateStats(instance);
       message(instance, "HTML source mode. Select </> again to apply permitted markup.");
     } else {
-      const clean = sanitizeHtml(instance.source.value);
+      const clean = sanitizeHtml(instance.source.value, instance.extendedCodeBlocks);
       instance.canvas.innerHTML = clean;
       decorateCodeBlocks(instance);
       instance.sourceMode = false;
@@ -1734,7 +1763,7 @@
     instance.sourceMode = false;
     instance.source.hidden = true;
     instance.canvas.hidden = false;
-    instance.canvas.innerHTML = sanitizeHtml(selected.html);
+    instance.canvas.innerHTML = sanitizeHtml(selected.html, instance.extendedCodeBlocks);
     instance.lastRange = null;
     instance.activeCell = null;
     setImageSelection(instance, null);
@@ -2367,7 +2396,7 @@
       return;
     }
     const fragmentHtml = clipboardFragmentHtml(html);
-    const clean = fragmentHtml ? sanitizeHtml(normalizeClipboardFormatting(fragmentHtml)) : "";
+    const clean = fragmentHtml ? sanitizeHtml(normalizeClipboardFormatting(fragmentHtml), instance.extendedCodeBlocks) : "";
     if (!clean || !clean.trim()) return insertPlainText(instance, plainText || "");
     const template = document.createElement("template");
     template.innerHTML = clean;
@@ -2861,7 +2890,7 @@
       return;
     }
     if (command === "code-block") return openCodePanel(instance);
-    if (command.startsWith("code-block-") && codeLanguages.includes(command.slice("code-block-".length)))
+    if (command.startsWith("code-block-") && instance.codeLanguages.has(command.slice("code-block-".length)))
       return openCodePanel(instance, command.slice("code-block-".length));
     if (command === "signature") return showSignature(instance);
     if (command === "templates") {
@@ -3309,12 +3338,12 @@
   }
 
 
-  function appendCodeChoices(target) {
+  function appendCodeChoices(target, languages) {
     const group = document.createElement("div");
     group.className = "az-azunt-editor-group az-code-choices";
     group.dataset.groupLabel = "Code blocks";
     group.setAttribute("role", "group");
-    for (const [language, label] of [["csharp", "C#"], ["javascript", "JavaScript"], ["sql", "SQL"], ["html", "HTML"], ["css", "CSS"]]) {
+    for (const [language, label] of languages) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "az-azunt-editor-button";
@@ -3382,7 +3411,7 @@
       appendTablePicker(instance, instance.menuPanel);
     }
     if (key === "controls" || key === "insert" || key === "more") appendFormControlChoices(instance.menuPanel);
-    if (key === "codepicker" || key === "insert" || key === "more") appendCodeChoices(instance.menuPanel);
+    if (key === "codepicker" || key === "insert" || key === "more") appendCodeChoices(instance.menuPanel, instance.codeLanguages);
     appendCustomCommands(instance, key, instance.menuPanel);
     if (!instance.menuPanel.children.length) {
       const note = document.createElement("span");
@@ -3850,6 +3879,8 @@
       images: element.querySelector("[data-azunt-images]"),
       source: element.querySelector("[data-azunt-source]"),
       codePanel: element.querySelector("[data-code-panel]"),
+      extendedCodeBlocks: element.dataset.extendedCodeBlocks === "true",
+      codeLanguages: element.dataset.extendedCodeBlocks === "true" ? extendedLanguages : codeLanguages,
       codeLanguage: element.querySelector("[data-code-language]"),
       codeText: element.querySelector("[data-code-text]"),
       editingCodeBlock: null,
@@ -3893,7 +3924,7 @@
     // otherwise carry over the previous canvas content from this same root.
     const startingHtml = visibleHtml.trim() ? visibleHtml
       : (sameRoot ? pendingHtml : instance.value.value);
-    instance.canvas.innerHTML = sanitizeHtml(startingHtml);
+    instance.canvas.innerHTML = sanitizeHtml(startingHtml, instance.extendedCodeBlocks);
     decorateCodeBlocks(instance);
     setDocumentControlsReadOnly(instance);
     instance.value.value = readHtml(instance);
@@ -4632,7 +4663,7 @@
 
   function insertHtml(id, token, html) {
     if (typeof html !== "string" || new Blob([html]).size > maxDocumentBytes) return false;
-    return insertExtensionFragment(id, token, sanitizeHtml(html));
+    return insertExtensionFragment(id, token, sanitizeHtml(html, instances.get(id)?.extendedCodeBlocks));
   }
 
   function insertText(id, token, text) {
@@ -4691,7 +4722,7 @@
     instance.sourceMode = false;
     instance.source.hidden = true;
     instance.canvas.hidden = false;
-    instance.canvas.innerHTML = sanitizeHtml(html);
+    instance.canvas.innerHTML = sanitizeHtml(html, instance.extendedCodeBlocks);
     decorateCodeBlocks(instance);
     setDocumentControlsReadOnly(instance);
     instance.lastRange = null;

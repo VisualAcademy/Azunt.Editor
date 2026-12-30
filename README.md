@@ -2,7 +2,14 @@
 
 A lightweight rich-text editor for ASP.NET Core MVC, Razor Pages, and Blazor Server.
 
-Version: **0.8.19** · .NET 10
+Version: **0.8.20** · .NET 10
+
+## Optional code languages and legacy code blocks (0.8.20)
+
+Set `extended-code-blocks="true"` in MVC or Razor Pages, or `ExtendedCodeBlocks="true"`
+in Blazor, to edit C, C++, Java, Python and output blocks and import legacy
+`language-*` and `lang-*` classes. Defaults remain unchanged. See the
+[0.8.20 release notes](docs/release-0.8.20.md).
 
 ## HTML source shortcut (0.8.19)
 

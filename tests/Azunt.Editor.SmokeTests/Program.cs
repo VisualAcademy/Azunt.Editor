@@ -152,6 +152,24 @@ Require(!codeViewer.Contains("onclick") && !codeViewer.Contains("<script>"), "Vi
 Require(!EditorViewerSanitizer.Sanitize("<pre data-language='unknown'><code>x</code></pre>")
     .Contains("data-language"), "Unknown code languages are not persisted");
 
+// 0.8.20: class import and the additional languages are per-editor choices.
+Require(!safe.Contains("data-extended-code-blocks") && !safe.Contains("value=\"python\""), "Default markup keeps the original code choices");
+foreach (var (tag, language) in new[] {
+    ("<pre class='language-c'><code>", "c"), ("<pre><code class='lang-C++'>", "cpp"),
+    ("<pre class='language-java'><code>", "java"), ("<pre class='language-Python'><code>", "python"),
+    ("<pre><code class='lang-Output'>", "output"), ("<pre class='line-numbers language-markup'><code>", "html"),
+    ("<pre class='language-csharp'><code>", "csharp"), ("<pre><code data-language='js'>", "javascript") })
+{
+    var oldCode = tag + "&lt;script&gt;unsafe&lt;/script&gt;</code></pre>";
+    Require(!EditorViewerSanitizer.Sanitize(oldCode).Contains("data-language"), "No implicit class import");
+    var migrated = EditorViewerSanitizer.Sanitize(oldCode, extendedCodeBlocks: true);
+    Require(migrated.Contains($"data-language=\"{language}\"") && migrated.Contains("&lt;script&gt;") &&
+        !migrated.Contains("<script>"), "Allowlisted language with inert content");
+    Require(EditorViewerSanitizer.Sanitize(migrated, true) == migrated, "Canonical block survives re-editing");
+}
+var mixed = EditorViewerSanitizer.Sanitize("<pre class='language-c'>prefix<code>x</code></pre><pre class='language-evil'><code>y</code></pre>", true);
+Require(mixed.Contains("prefix") && !mixed.Contains("data-language"), "Mixed text and unknown languages stay ordinary markup");
+
 // 0.6.8: both toolbar modes expose the table split control and its grid picker.
 var tableToolbar = EditorMarkup.Render("table-palette", "Html");
 Require(tableToolbar.Contains("data-table-move-handle"), "Table movement grip is host-rendered");

@@ -65,16 +65,18 @@ public static class EditorMarkup
         bool readOnly, string? uploadUrl, string toolbarMode, EditorMode mode, bool showMenuBar = true, bool showToolbarGroupLabels = true,
         EditorContentRendering contentRendering = EditorContentRendering.Standard, bool showDocumentStyleSelector = false,
         IReadOnlyList<EditorDocumentStyle>? customDocumentStyles = null, string? documentStyleId = null,
-        EditorHeightMode heightMode = EditorHeightMode.AutoGrow, int zoomPercent = 100, bool showViewOptions = false)
+        EditorHeightMode heightMode = EditorHeightMode.AutoGrow, int zoomPercent = 100, bool showViewOptions = false,
+        bool extendedCodeBlocks = false)
         => RenderCore(id, name, value, height, readOnly, uploadUrl, toolbarMode, mode, showMenuBar, showToolbarGroupLabels, manualMount: true, contentRendering: contentRendering, showDocumentStyleSelector: showDocumentStyleSelector,
             customDocumentStyles: customDocumentStyles, documentStyleId: documentStyleId,
-            heightMode: heightMode, zoomPercent: zoomPercent, showViewOptions: showViewOptions);
+            heightMode: heightMode, zoomPercent: zoomPercent, showViewOptions: showViewOptions, extendedCodeBlocks: extendedCodeBlocks);
 
-    private static string RenderCore(string id, string name, string? value, int height,
+    internal static string RenderCore(string id, string name, string? value, int height,
         bool readOnly, string? uploadUrl, string toolbarMode, EditorMode mode, bool showMenuBar, bool showToolbarGroupLabels, bool manualMount,
         EditorContentRendering contentRendering = EditorContentRendering.Standard, bool showDocumentStyleSelector = false,
         IReadOnlyList<EditorDocumentStyle>? customDocumentStyles = null, string? documentStyleId = null,
-        EditorHeightMode heightMode = EditorHeightMode.AutoGrow, int zoomPercent = 100, bool showViewOptions = false)
+        EditorHeightMode heightMode = EditorHeightMode.AutoGrow, int zoomPercent = 100, bool showViewOptions = false,
+        bool extendedCodeBlocks = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -103,6 +105,7 @@ public static class EditorMarkup
         w.Append("<div class=\"az-azunt-editor\" data-azunt-editor=\"true\" id=\"").Append(Encode(id))
             .Append("\" data-read-only=\"").Append(readOnly ? "true" : "false").Append('"')
             .Append(" data-editor-mode=\"").Append(viewer ? "view" : "edit").Append('"');
+        if (extendedCodeBlocks) w.Append(" data-extended-code-blocks=\"true\"");
         if (hasViewOptions)
             w.Append(" data-view-height-mode=\"").Append(heightMode == EditorHeightMode.Fixed ? "fixed" : "auto-grow")
                 .Append("\" data-view-height=\"").Append(safeHeight).Append("\" data-view-zoom=\"").Append(zoomPercent).Append('"');
@@ -315,6 +318,9 @@ public static class EditorMarkup
             .Append("<label>Language <select data-code-language aria-label=\"Code language\">")
             .Append("<option value=\"csharp\">C#</option><option value=\"javascript\">JavaScript</option>")
             .Append("<option value=\"sql\">SQL</option><option value=\"html\">HTML</option><option value=\"css\">CSS</option>")
+            .Append(extendedCodeBlocks
+                ? "<option value=\"c\">C</option><option value=\"cpp\">C++</option><option value=\"java\">Java</option><option value=\"python\">Python</option><option value=\"output\">Output</option>"
+                : "")
             .Append("</select></label><label>Code <textarea data-code-text rows=\"9\" maxlength=\"100000\" spellcheck=\"false\" aria-label=\"Code text\"></textarea></label>")
             .Append("<div class=\"az-code-panel-actions\"><button type=\"button\" data-code-apply>Apply code</button>")
             .Append("<button type=\"button\" data-code-cancel>Cancel</button></div></div>");
@@ -375,7 +381,7 @@ public static class EditorMarkup
         if (!viewer && !readOnly) w.Append(" aria-keyshortcuts=\"Alt+F10\"");
         if (!viewer) w.Append(" style=\"min-height:").Append(safeHeight).Append("px\"");
         w.Append(">");
-        if (viewer) w.Append(EditorViewerSanitizer.Sanitize(value));
+        if (viewer) w.Append(EditorViewerSanitizer.Sanitize(value, extendedCodeBlocks));
         w.Append("</div>");
         w.Append("<div class=\"az-azunt-editor-image-resize-handle\" data-image-resize-handle hidden "
             + "role=\"button\" tabindex=\"0\" aria-label=\"Resize selected image by dragging the corner\" "

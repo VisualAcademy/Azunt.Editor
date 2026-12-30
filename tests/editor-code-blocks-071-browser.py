@@ -92,6 +92,32 @@ async def main():
       saved=await page.evaluate('AzuntEditor.getHtml("browser-test")')
       assert 'onclick' not in saved and '<script>' not in saved and 'data-language' not in saved
       print('PASS: unsupported language, event handler, and script rejected')
+      # A second opt-in instance must not change import behavior on the first.
+      await page.evaluate("""() => {
+        const other = document.querySelector('#browser-test').cloneNode(true);
+        other.id = 'extended';
+        other.dataset.extendedCodeBlocks = 'true';
+        for (const lang of ['c','cpp','java','python','output'])
+          other.querySelector('[data-code-language]').add(new Option(lang,lang));
+        document.body.appendChild(other);
+        AzuntEditor.mount('extended');
+      }""")
+      for token, language in [('language-c','c'), ('lang-C++','cpp'), ('language-Java','java'),
+                              ('language-python','python'), ('lang-Output','output'), ('language-markup','html')]:
+        legacy = f'<pre><code class="{token}">&lt;script&gt;\n한글 &amp; x\n</code></pre>'
+        await page.evaluate("""html => {
+          for (const id of ['extended','browser-test']) AzuntEditor.setHtml(id, html);
+        }""",legacy)
+        assert 'data-language' not in await page.evaluate('AzuntEditor.getHtml("browser-test")')
+        block = page.locator(f'#extended .az-azunt-editor-canvas pre[data-language="{language}"]')
+        assert await block.locator('code').text_content() == '<script>\n한글 & x\n'
+        saved = await page.evaluate('AzuntEditor.getHtml("extended")')
+        assert 'az-code-actions' not in saved and 'az-code-token' not in saved and '<script>' not in saved
+        await page.evaluate('AzuntEditor.setMode("extended", "View")')
+        await page.evaluate('AzuntEditor.setMode("extended", "Edit")')
+        assert saved == await page.evaluate('AzuntEditor.getHtml("extended")')
+      assert await page.evaluate("""() => !AzuntEditor.sanitizeHtml('<pre data-language="java"><code>x</code></pre>').includes('data-language')""")
+      print('PASS: opt-in legacy code import, mode changes, and default editor isolation')
       assert not errors,errors
     finally:
       await browser.close()

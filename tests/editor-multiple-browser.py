@@ -70,8 +70,15 @@ async def main():
         await page.keyboard.press('Escape')
         assert await root('multi-notes').locator('[data-menu-panel]').is_hidden()
         assert await page.locator('.az-azunt-editor-fullscreen').count()==1
-        await page.keyboard.press('Escape'); assert await page.locator('.az-azunt-editor-fullscreen').count()==0
-        print('PASS exclusive fullscreen and two-stage Escape')
+        # The menu restores its opener. Escape from the toolbar returns to the
+        # canvas before Escape from the canvas exits fullscreen.
+        assert await root('multi-notes').locator('[data-azunt-menu="more"]').evaluate('e=>document.activeElement===e')
+        await page.keyboard.press('Escape')
+        assert await canvas('multi-notes').evaluate('e=>document.activeElement===e')
+        assert await page.locator('.az-azunt-editor-fullscreen').count()==1
+        await page.keyboard.press('Escape')
+        assert await page.locator('.az-azunt-editor-fullscreen').count()==0
+        print('PASS exclusive fullscreen and Escape through menu, toolbar and canvas')
         await page.locator('#multi-add').click(); await type_at_end('multi-extra-1',' C')
         assert ' C' in await html('multi-extra-1')
         await page.get_by_role('button',name='Remove Extra1').click(); assert await root('multi-extra-1').count()==0

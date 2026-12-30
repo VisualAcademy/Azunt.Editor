@@ -64,6 +64,10 @@ public sealed class AzuntEditorTagHelper : TagHelper
     [HtmlAttributeName("show-view-options")]
     public bool ShowViewOptions { get; set; }
 
+    /// <summary>Opt into additional languages and legacy pre/code language classes.</summary>
+    [HtmlAttributeName("extended-code-blocks")]
+    public bool ExtendedCodeBlocks { get; set; }
+
     public override void Process(TagHelperContext context, TagHelperOutput output)
     {
         if (!Enum.TryParse<EditorMode>(Mode, true, out var mode) || !Enum.IsDefined(mode))
@@ -73,7 +77,7 @@ public sealed class AzuntEditorTagHelper : TagHelper
         if (!Enum.TryParse<EditorHeightMode>(HeightMode, true, out var heightMode) || !Enum.IsDefined(heightMode))
             throw new ArgumentException("Unknown editor height mode.", nameof(HeightMode));
         output.TagName = null;
-        output.Content.SetHtmlContent(EditorMarkup.Render(
-            Id ?? $"azunt-editor-{Guid.NewGuid():N}", Name, Value, Height, ReadOnly, UploadUrl, ToolbarMode, mode, ShowMenuBar, ShowToolbarGroupLabels, contentRendering, ShowDocumentStyleSelector, CustomDocumentStyles, DocumentStyleId, heightMode, ZoomPercent, ShowViewOptions));
+        output.Content.SetHtmlContent(EditorMarkup.RenderCore(
+            Id ?? $"azunt-editor-{Guid.NewGuid():N}", Name, Value, Height, ReadOnly, UploadUrl, ToolbarMode, mode, ShowMenuBar, ShowToolbarGroupLabels, manualMount: false, contentRendering, ShowDocumentStyleSelector, CustomDocumentStyles, DocumentStyleId, heightMode, ZoomPercent, ShowViewOptions, ExtendedCodeBlocks));
     }
 }

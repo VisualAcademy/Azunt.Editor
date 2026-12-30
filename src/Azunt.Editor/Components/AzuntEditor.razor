@@ -17,6 +17,8 @@
     [Parameter] public int Height { get; set; } = 320;
     [Parameter] public EditorHeightMode HeightMode { get; set; } = EditorHeightMode.AutoGrow;
     [Parameter] public int ZoomPercent { get; set; } = 100;
+    /// <summary>Enable additional code languages and legacy class import on initial render.</summary>
+    [Parameter] public bool ExtendedCodeBlocks { get; set; }
     [Parameter] public bool ShowViewOptions { get; set; }
     [Parameter] public EventCallback<EditorHeightMode> HeightModeChanged { get; set; }
     [Parameter] public EventCallback<int> ZoomPercentChanged { get; set; }
@@ -66,7 +68,7 @@
     {
         if (!string.IsNullOrWhiteSpace(Id)) _editorId = Id;
         // Hold stable markup across ValueChanged rerenders. JavaScript owns the live DOM.
-        _initialMarkup = EditorMarkup.RenderForBlazor(_editorId, Name, Value, Height, ReadOnly, UploadUrl, ToolbarMode, Mode, ShowMenuBar, ShowToolbarGroupLabels, ContentRendering, ShowDocumentStyleSelector, CustomDocumentStyles, DocumentStyleId, HeightMode, ZoomPercent, ShowViewOptions);
+        _initialMarkup = EditorMarkup.RenderForBlazor(_editorId, Name, Value, Height, ReadOnly, UploadUrl, ToolbarMode, Mode, ShowMenuBar, ShowToolbarGroupLabels, ContentRendering, ShowDocumentStyleSelector, CustomDocumentStyles, DocumentStyleId, HeightMode, ZoomPercent, ShowViewOptions, ExtendedCodeBlocks);
         _appliedView = (HeightMode, Height, ZoomPercent);
         _appliedMode = Mode;
         _appliedContentRendering = ContentRendering;

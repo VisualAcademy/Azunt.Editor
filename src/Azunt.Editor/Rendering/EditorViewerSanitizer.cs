@@ -169,18 +169,48 @@ internal sealed class ViewerSafeEditorDocument
         return -1;
     }
 
-    public string ToSafeHtml()
+    public string ToSafeHtml(bool extendedCodeBlocks)
     {
         var sb = new StringBuilder();
-        foreach (var child in Root.Children) Append(child, sb);
+        foreach (var child in Root.Children) Append(child, sb, extendedCodeBlocks);
         return sb.ToString();
     }
 
-    private static bool IsCodeBlock(Node node)
-        => node.Name == "pre" && (node.Attribute("data-language") is "csharp" or "javascript" or "sql" or "html" or "css")
-           && node.Children.Any(child => child.Name == "code" && child.PlainText().Length <= 100_000);
+    private static string? CodeLanguage(Node pre, bool extended)
+    {
+        var language = pre.Attribute("data-language");
+        var code = pre.Children.FirstOrDefault(child => child.Name == "code");
+        if (code is null || code.PlainText().Length > 100_000) return null;
+        if (language is "csharp" or "javascript" or "sql" or "html" or "css") return language;
+        if (!extended) return null;
 
-    private static void Append(Node node, StringBuilder output)
+        // Import only standalone code. Mixed content must not lose its siblings.
+        if (pre.Children.Any(child => child != code && (child.Name != "#text" || !string.IsNullOrWhiteSpace(child.Text))))
+            return null;
+        if (language.Length == 0) language = code.Attribute("data-language");
+        if (language.Length == 0)
+        {
+            var classes = (code.Attribute("class") + " " + pre.Attribute("class")).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var token = classes.FirstOrDefault(c => c.StartsWith("language-", StringComparison.OrdinalIgnoreCase) ||
+                                                    c.StartsWith("lang-", StringComparison.OrdinalIgnoreCase));
+            if (token is null) return null;
+            language = token[(token.IndexOf('-') + 1)..];
+        }
+
+        // Class names and arbitrary attribute values never reach the rendered markup.
+        return language.ToLowerInvariant() switch
+        {
+            "markup" => "html",
+            "cs" => "csharp",
+            "js" => "javascript",
+            "c++" => "cpp",
+            "py" => "python",
+            "csharp" or "javascript" or "sql" or "html" or "css" or "c" or "cpp" or "java" or "python" or "output" => language.ToLowerInvariant(),
+            _ => null
+        };
+    }
+
+    private static void Append(Node node, StringBuilder output, bool extendedCodeBlocks)
     {
         if (node.Name == "#text") { output.Append(HtmlEncoder.Default.Encode(node.Text)); return; }
         var inputType = node.Attribute("type").Trim().ToLowerInvariant();
@@ -192,8 +222,9 @@ internal sealed class ViewerSafeEditorDocument
                 return; // Reject unsupported sources and unsafe URL schemes.
         }
         output.Append('<').Append(node.Name == "font" ? "span" : node.Name);
-        if (node.Name == "pre" && IsCodeBlock(node))
-            output.Append(" class=\"az-code-block\" data-language=\"").Append(node.Attribute("data-language")).Append('"');
+        var language = node.Name == "pre" ? CodeLanguage(node, extendedCodeBlocks) : null;
+        if (language is not null)
+            output.Append(" class=\"az-code-block\" data-language=\"").Append(language).Append('"');
         if (node.Name == "input")
         {
             output.Append(" type=\"").Append(inputType).Append('"');
@@ -221,12 +252,12 @@ internal sealed class ViewerSafeEditorDocument
         if (style.Length > 0) output.Append(" style=\"").Append(HtmlEncoder.Default.Encode(style)).Append('"');
         output.Append('>');
         if (Void.Contains(node.Name)) return;
-        if (node.Name == "pre" && IsCodeBlock(node))
+        if (language is not null)
         {
             var source = node.Children.First(child => child.Name == "code");
             output.Append("<code>").Append(HtmlEncoder.Default.Encode(source.PlainText())).Append("</code>");
         }
-        else foreach (var child in node.Children) Append(child, output);
+        else foreach (var child in node.Children) Append(child, output, extendedCodeBlocks);
         output.Append("</").Append(node.Name == "font" ? "span" : node.Name).Append('>');
     }
 
@@ -479,5 +510,9 @@ public static class EditorViewerSanitizer
 {
     /// <summary>Returns safe markup in the editor's supported subset for server-rendered View mode.</summary>
     public static string Sanitize(string? html)
-        => ViewerSafeEditorDocument.Parse(html ?? string.Empty).ToSafeHtml();
+        => Sanitize(html, extendedCodeBlocks: false);
+
+    /// <summary>Render the supported subset with the same language policy as the configured editor.</summary>
+    public static string Sanitize(string? html, bool extendedCodeBlocks)
+        => ViewerSafeEditorDocument.Parse(html ?? string.Empty).ToSafeHtml(extendedCodeBlocks);
 }

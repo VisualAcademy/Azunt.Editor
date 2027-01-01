@@ -3529,6 +3529,14 @@
     return removed;
   }
 
+  function setContextTools(id, showTable, showImage) {
+    const instance = getInstance(id);
+    const settings = instance.element.dataset;
+    if (typeof showTable === "boolean") settings.showTableContextTools = String(showTable);
+    if (typeof showImage === "boolean") settings.showImageContextTools = String(showImage);
+    updateContextTools(instance);
+  }
+
   function updateContextTools(instance) {
     const tools = instance.contextTools;
     if (!tools || instance.element.dataset.toolbarMode !== "compact" || instance.readOnly || instance.sourceMode || !instance.menuPanel?.hidden) {
@@ -3539,7 +3547,13 @@
     const cell = image ? null : activeTableCell(instance);
     if (!image && cell) selectTableControls(instance, cell.closest("table"), Array.from(cell.parentElement.cells).indexOf(cell));
     const target = image || cell;
-    if (!target) { tools.hidden = true; return; }
+    // A selected image owns its context even inside a cell. Never fall back
+    // to the table palette when the image palette has been switched off.
+    const settings = instance.element.dataset;
+    if (!target || (image ? settings.showImageContextTools : settings.showTableContextTools) === "false") {
+      tools.hidden = true;
+      return;
+    }
     const actions = image ? [
       ["image-original", "Original size"], ["image-delete", "Delete image"], ["@image", "Image settings"]
     ] : [
@@ -4768,7 +4782,7 @@
     return { paperSize: instance.page.paper, orientation: instance.page.orientation, margin: instance.page.margin };
   }
 
-  window.AzuntEditor = Object.freeze({ mount, mountAll, getHtml, getHtmlStream, setHtml, setMode, getPageSettings, showStatus, unmount, sanitizeHtml, registerTemplate, registerCommand, unregisterCommand, setCommands, setToolbarMode, setContentRendering, getContentRendering, setDocumentStyle, getDocumentStyleId, registerDocumentStyles, setShowMenuBar, setShowToolbarGroupLabels, setViewOptions, getViewOptions, saveSelection, restoreSelection, releaseSelection, insertHtml, insertText, insertImage });
+  window.AzuntEditor = Object.freeze({ mount, mountAll, getHtml, getHtmlStream, setHtml, setMode, getPageSettings, showStatus, unmount, sanitizeHtml, registerTemplate, registerCommand, unregisterCommand, setCommands, setToolbarMode, setContentRendering, getContentRendering, setDocumentStyle, getDocumentStyleId, registerDocumentStyles, setShowMenuBar, setShowToolbarGroupLabels, setContextTools, setViewOptions, getViewOptions, saveSelection, restoreSelection, releaseSelection, insertHtml, insertText, insertImage });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountAll, { once: true });
   else mountAll();
 })();

@@ -381,6 +381,32 @@ More panel headings, accessible names, tooltips and command availability are unc
 - JavaScript: `AzuntEditor.setShowToolbarGroupLabels(id, false)`
 - Demo: append `?toolbar=note&labels=false` to the MVC, Razor Pages or Blazor demo URL.
 
+### Floating table and image tools
+
+In Compact mode, `ShowTableContextTools` and `ShowImageContextTools` both default to `true`.
+Set either option to `false` to hide the corresponding popup for one editor.
+The main Table and Image commands remain available. Settings do not change saved or exported HTML.
+
+For a report with many table cells, keep only the image popup enabled.
+
+```razor
+<AzuntEditor @bind-Value="ReportHtml"
+             ShowTableContextTools="false"
+             ShowImageContextTools="true" />
+```
+
+Blazor also accepts Boolean expressions. Changing either parameter updates the mounted editor
+without replacing its document. MVC and Razor Pages use the equivalent Tag Helper attributes.
+
+```html
+<azunt-editor id="report" name="ReportHtml"
+              show-table-context-tools="false" show-image-context-tools="true" />
+```
+
+After mounting, call `AzuntEditor.setContextTools("report", false, true)` to update the table
+and image options in that order. Passing `undefined` for an option keeps its current value.
+When an image inside a table is selected, only the image option applies.
+
 ### Multiple editor instances
 
 The sample host includes `/editor/mvc/multiple`, `/editor/razor-pages/multiple`, and `/editor/blazor/multiple`. Each demonstrates three inline editors, dynamic add/remove, two modal editors with HTML retained on close, and escaped HTML snapshots. MVC/Razor Pages snapshots are client-side; Blazor snapshots are in component memory. None persist to a database. Use unique IDs for simultaneously mounted editors; call `AzuntEditor.unmount(id)` before removing dynamically mounted MVC/Razor DOM. Blazor components dispose their own instances.

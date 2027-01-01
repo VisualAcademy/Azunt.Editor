@@ -37,6 +37,14 @@ public sealed class AzuntEditorTagHelper : TagHelper
     [HtmlAttributeName("show-toolbar-group-labels")]
     public bool ShowToolbarGroupLabels { get; set; } = true;
 
+    /// <summary>Display floating table tools in Compact mode. Defaults to true.</summary>
+    [HtmlAttributeName("show-table-context-tools")]
+    public bool ShowTableContextTools { get; set; } = true;
+
+    /// <summary>Display floating image tools in Compact mode. Defaults to true.</summary>
+    [HtmlAttributeName("show-image-context-tools")]
+    public bool ShowImageContextTools { get; set; } = true;
+
     /// <summary>Edit (default) or View. View hides all editor controls.</summary>
     [HtmlAttributeName("mode")]
     public string Mode { get; set; } = "Edit";
@@ -78,6 +86,7 @@ public sealed class AzuntEditorTagHelper : TagHelper
             throw new ArgumentException("Unknown editor height mode.", nameof(HeightMode));
         output.TagName = null;
         output.Content.SetHtmlContent(EditorMarkup.RenderCore(
-            Id ?? $"azunt-editor-{Guid.NewGuid():N}", Name, Value, Height, ReadOnly, UploadUrl, ToolbarMode, mode, ShowMenuBar, ShowToolbarGroupLabels, manualMount: false, contentRendering, ShowDocumentStyleSelector, CustomDocumentStyles, DocumentStyleId, heightMode, ZoomPercent, ShowViewOptions, ExtendedCodeBlocks));
+            Id ?? $"azunt-editor-{Guid.NewGuid():N}", Name, Value, Height, ReadOnly, UploadUrl, ToolbarMode, mode, ShowMenuBar, ShowToolbarGroupLabels, manualMount: false, contentRendering, ShowDocumentStyleSelector, CustomDocumentStyles, DocumentStyleId, heightMode, ZoomPercent, ShowViewOptions, ExtendedCodeBlocks,
+            ShowTableContextTools, ShowImageContextTools));
     }
 }

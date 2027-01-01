@@ -66,17 +66,18 @@ public static class EditorMarkup
         EditorContentRendering contentRendering = EditorContentRendering.Standard, bool showDocumentStyleSelector = false,
         IReadOnlyList<EditorDocumentStyle>? customDocumentStyles = null, string? documentStyleId = null,
         EditorHeightMode heightMode = EditorHeightMode.AutoGrow, int zoomPercent = 100, bool showViewOptions = false,
-        bool extendedCodeBlocks = false)
+        bool extendedCodeBlocks = false, bool showTableContextTools = true, bool showImageContextTools = true)
         => RenderCore(id, name, value, height, readOnly, uploadUrl, toolbarMode, mode, showMenuBar, showToolbarGroupLabels, manualMount: true, contentRendering: contentRendering, showDocumentStyleSelector: showDocumentStyleSelector,
             customDocumentStyles: customDocumentStyles, documentStyleId: documentStyleId,
-            heightMode: heightMode, zoomPercent: zoomPercent, showViewOptions: showViewOptions, extendedCodeBlocks: extendedCodeBlocks);
+            heightMode: heightMode, zoomPercent: zoomPercent, showViewOptions: showViewOptions, extendedCodeBlocks: extendedCodeBlocks,
+            showTableContextTools: showTableContextTools, showImageContextTools: showImageContextTools);
 
     internal static string RenderCore(string id, string name, string? value, int height,
         bool readOnly, string? uploadUrl, string toolbarMode, EditorMode mode, bool showMenuBar, bool showToolbarGroupLabels, bool manualMount,
         EditorContentRendering contentRendering = EditorContentRendering.Standard, bool showDocumentStyleSelector = false,
         IReadOnlyList<EditorDocumentStyle>? customDocumentStyles = null, string? documentStyleId = null,
         EditorHeightMode heightMode = EditorHeightMode.AutoGrow, int zoomPercent = 100, bool showViewOptions = false,
-        bool extendedCodeBlocks = false)
+        bool extendedCodeBlocks = false, bool showTableContextTools = true, bool showImageContextTools = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -130,6 +131,8 @@ public static class EditorMarkup
         if (custom is null && hasViewOptions) w.Append(" style=\"").Append(Encode(viewCss)).Append('"');
         if (renderingMarker is not null)
             w.Append(" data-content-rendering=\"").Append(renderingMarker).Append('"');
+        if (!showTableContextTools) w.Append(" data-show-table-context-tools=\"false\"");
+        if (!showImageContextTools) w.Append(" data-show-image-context-tools=\"false\"");
         if (manualMount) w.Append(" data-azunt-mount=\"manual\"");
         if (!string.IsNullOrWhiteSpace(uploadUrl))
             w.Append(" data-upload-url=\"").Append(Encode(uploadUrl)).Append('"');

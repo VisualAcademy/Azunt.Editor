@@ -1,3 +1,11 @@
+using Azunt.Editor.Components;
+using Azunt.Editor.TagHelpers;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Razor.TagHelpers;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using Azunt.Editor.Models;
 using Azunt.Editor.Rendering;
 
@@ -297,3 +305,41 @@ finally
 
 // MVC/Razor Pages markup remains automatically mountable.
 if (safe.Contains("data-azunt-mount=\"manual\"")) throw new Exception("Non-Blazor editor became manually mounted");
+
+// Render all four combinations through both host integrations.
+var defaults = new AzuntEditor();
+Require(defaults.ShowTableContextTools && defaults.ShowImageContextTools, "Blazor context tools default on");
+var helperDefaults = new AzuntEditorTagHelper();
+Require(helperDefaults.ShowTableContextTools && helperDefaults.ShowImageContextTools, "Tag Helper context tools default on");
+await using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(new StaticJs()).BuildServiceProvider();
+await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+foreach (bool tables in new[] { true, false })
+foreach (bool images in new[] { true, false })
+{
+    var helper = new AzuntEditorTagHelper { ShowTableContextTools = tables, ShowImageContextTools = images };
+    var output = new TagHelperOutput("azunt-editor", new TagHelperAttributeList(),
+        (_, _) => Task.FromResult<TagHelperContent>(new DefaultTagHelperContent()));
+    helper.Process(new TagHelperContext(new TagHelperAttributeList(), new Dictionary<object, object>(), "context"), output);
+    var blazor = await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(AzuntEditor.ShowTableContextTools)] = tables,
+            [nameof(AzuntEditor.ShowImageContextTools)] = images
+        });
+        return (await renderer.RenderComponentAsync<AzuntEditor>(parameters)).ToHtmlString();
+    });
+    foreach (var markup in new[] { blazor, output.Content.GetContent() })
+    {
+        Require(markup.Contains("data-show-table-context-tools=\"false\"") == !tables, "Table popup option");
+        Require(markup.Contains("data-show-image-context-tools=\"false\"") == !images, "Image popup option");
+        Require(markup.Contains("data-azunt-menu=\"table\""), "Table menu remains available");
+    }
+}
+Console.WriteLine("Blazor and Tag Helper context tool settings passed.");
+
+sealed class StaticJs : IJSRuntime
+{
+    public ValueTask<T> InvokeAsync<T>(string id, object?[]? args) => throw new InvalidOperationException(id);
+    public ValueTask<T> InvokeAsync<T>(string id, CancellationToken token, object?[]? args) => throw new InvalidOperationException(id);
+}
